@@ -2,10 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  OnDestroy,
   OnInit,
   computed,
+  effect,
   inject,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -15,6 +19,14 @@ import {
   Validators
 } from '@angular/forms';
 import { Router } from '@angular/router';
+import {
+  ArcElement,
+  Chart,
+  ChartConfiguration,
+  DoughnutController,
+  Legend,
+  Tooltip
+} from 'chart.js';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 import {
@@ -31,6 +43,8 @@ import {
   formatPctEs,
   toNumber
 } from '../../core/utils/decimal-format';
+
+Chart.register(DoughnutController, ArcElement, Tooltip, Legend);
 
 interface DayOneFormControls {
   property_price_eur: FormControl<string>;
@@ -49,32 +63,32 @@ interface DayOneFormControls {
   imports: [ReactiveFormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="mx-auto max-w-[1360px] px-4 py-6 sm:px-6">
-      <div class="mb-6">
-        <span class="text-xs font-bold uppercase tracking-wider text-[#059669]">
-          Paso 1 · Liquidez Inicial de Compraventa
+    <main class="mx-auto max-w-[1520px] px-5 py-8 sm:px-8 lg:px-10">
+      <header class="mb-6 border-b border-[#E2E0D8] pb-5">
+        <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F3D2E]">
+          Paso 01 · Liquidez Inicial de Compraventa
         </span>
-        <h1 class="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#0B1120] sm:text-3xl">
+        <h1 class="mt-1.5 font-editorial text-3xl font-semibold tracking-tight text-[#111315] sm:text-4xl">
           Calculadora de Dinero Real en Cuenta el Día 1
         </h1>
-        <p class="mt-1 text-xs text-slate-600 sm:text-sm">
+        <p class="mt-1.5 max-w-3xl text-xs text-[#4A4E54] sm:text-sm">
           Calcula la entrada no financiada, el ITP o IVA+AJD exacto de tu Comunidad Autónoma y los gastos de escritura para saber cuánto efectivo necesitas el día de la firma.
         </p>
-      </div>
+      </header>
 
-      <!-- Layout Limpio de 2 Columnas -->
+      <!-- Layout Principal: Configuración (4 cols) + Análisis y Desglose (8 cols) -->
       <div class="grid grid-cols-1 items-start gap-6 pb-12 lg:grid-cols-12">
-        <!-- Columna Izquierda (5 cols): Configuración -->
-        <section class="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 lg:col-span-5">
+        <!-- Columna Izquierda (4 cols): Configuración -->
+        <section class="rounded-2xl border border-[#E2E0D8] bg-white p-5 sm:p-6 lg:col-span-4">
           <form [formGroup]="form" (ngSubmit)="calculate()" class="space-y-5">
             <!-- Comunidad Autónoma -->
             <div>
-              <label class="block text-xs font-semibold text-slate-700">
+              <label class="block text-xs font-semibold text-[#4A4E54]">
                 Comunidad Autónoma del Inmueble
               </label>
               <select
                 formControlName="region_code"
-                class="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F6F7F9]/70 px-3 py-2.5 text-sm font-semibold text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                class="mt-1.5 w-full rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2.5 text-sm font-semibold text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
               >
                 @for (reg of regions(); track reg.code) {
                   <option [value]="reg.code">
@@ -86,17 +100,17 @@ interface DayOneFormControls {
 
             <!-- Segunda Mano vs Obra Nueva vs VPO -->
             <div>
-              <label class="mb-1.5 block text-xs font-semibold text-slate-700">
+              <label class="mb-1.5 block text-xs font-semibold text-[#4A4E54]">
                 Tipo de Vivienda
               </label>
-              <div class="grid grid-cols-3 gap-1 rounded-xl border border-slate-200/80 bg-[#F6F7F9] p-1">
+              <div class="grid grid-cols-3 gap-1 rounded-xl border border-[#E2E0D8] bg-[#F2EFE9] p-1">
                 <button
                   type="button"
                   (click)="setRegime('SECOND_HAND')"
                   [class]="
                     form.controls.property_regime.value === 'SECOND_HAND'
-                      ? 'rounded-lg bg-white py-2 text-xs font-bold text-[#0B1120] shadow-2xs transition'
-                      : 'rounded-lg py-2 text-xs font-semibold text-slate-500 transition hover:text-[#0B1120]'
+                      ? 'rounded-lg bg-white py-2 text-xs font-bold text-[#111315] transition'
+                      : 'rounded-lg py-2 text-xs font-semibold text-[#7A7E85] transition hover:text-[#111315]'
                   "
                 >
                   Segunda Mano
@@ -106,8 +120,8 @@ interface DayOneFormControls {
                   (click)="setRegime('NEW_BUILD')"
                   [class]="
                     form.controls.property_regime.value === 'NEW_BUILD'
-                      ? 'rounded-lg bg-white py-2 text-xs font-bold text-[#0B1120] shadow-2xs transition'
-                      : 'rounded-lg py-2 text-xs font-semibold text-slate-500 transition hover:text-[#0B1120]'
+                      ? 'rounded-lg bg-white py-2 text-xs font-bold text-[#111315] transition'
+                      : 'rounded-lg py-2 text-xs font-semibold text-[#7A7E85] transition hover:text-[#111315]'
                   "
                 >
                   Obra Nueva
@@ -117,8 +131,8 @@ interface DayOneFormControls {
                   (click)="setRegime('NEW_BUILD_VPO')"
                   [class]="
                     form.controls.property_regime.value === 'NEW_BUILD_VPO'
-                      ? 'rounded-lg bg-white py-2 text-xs font-bold text-[#0B1120] shadow-2xs transition'
-                      : 'rounded-lg py-2 text-xs font-semibold text-slate-500 transition hover:text-[#0B1120]'
+                      ? 'rounded-lg bg-white py-2 text-xs font-bold text-[#111315] transition'
+                      : 'rounded-lg py-2 text-xs font-semibold text-[#7A7E85] transition hover:text-[#111315]'
                   "
                 >
                   Obra Nueva VPO
@@ -126,21 +140,21 @@ interface DayOneFormControls {
               </div>
             </div>
 
-            <!-- Toggle Menor de 35/36 años (Tipo Reducido Joven) -->
-            <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5">
+            <!-- Toggle Menor de Edad (Tipo Reducido Joven) -->
+            <div class="rounded-xl border border-[#BBDDD0] bg-[#F0F7F4] p-3.5">
               <label class="flex cursor-pointer items-center justify-between gap-3">
                 <div>
-                  <span class="block text-xs font-bold text-[#0B1120]">
+                  <span class="block text-xs font-bold text-[#111315]">
                     Aplicar bonificación de comprador joven (≤ {{ activeRegionMaxAge() }} años)
                   </span>
-                  <span class="block text-[11px] text-slate-600">
+                  <span class="mt-0.5 block text-[11px] text-[#4A4E54]">
                     Reduce el ITP o el AJD en primera vivienda habitual según normativa autonómica
                   </span>
                 </div>
                 <input
                   type="checkbox"
                   formControlName="apply_young_buyer_reduction"
-                  class="h-4 w-4 rounded border-slate-300 text-[#059669]"
+                  class="h-4 w-4 rounded border-[#E2E0D8] text-[#0F3D2E]"
                 />
               </label>
             </div>
@@ -148,13 +162,13 @@ interface DayOneFormControls {
             <!-- Precio de la Vivienda + Slider -->
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-semibold text-slate-700">Precio de la Vivienda</label>
+                <label class="text-xs font-semibold text-[#4A4E54]">Precio de la Vivienda</label>
                 <div class="flex gap-1">
                   @for (p of ['180000', '275000', '380000']; track p) {
                     <button
                       type="button"
                       (click)="setQuickPrice(p)"
-                      class="rounded-md bg-[#F6F7F9] px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 hover:bg-slate-200/70"
+                      class="rounded-md border border-[#E2E0D8] bg-[#F7F6F2] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#4A4E54] hover:border-[#111315] hover:text-[#111315]"
                     >
                       {{ +p / 1000 }}k €
                     </button>
@@ -166,9 +180,9 @@ interface DayOneFormControls {
                 <input
                   type="text"
                   formControlName="property_price_eur"
-                  class="w-full rounded-xl border border-slate-200 bg-[#F6F7F9]/60 py-2 pl-3 pr-9 font-mono text-sm font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                  class="w-full rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] py-2 pl-3 pr-9 font-mono text-sm font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                 />
-                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-slate-400">
+                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-bold text-[#7A7E85]">
                   €
                 </span>
               </div>
@@ -180,17 +194,17 @@ interface DayOneFormControls {
                 step="5000"
                 [value]="priceSliderValue()"
                 (input)="onPriceSliderInput($event)"
-                class="h-1.5 w-full cursor-pointer rounded-lg bg-slate-200"
+                class="h-1.5 w-full cursor-pointer rounded-lg bg-[#E2E0D8]"
               />
             </div>
 
-            <!-- Porcentaje de Financiación (Slider 50% a 100%, por defecto 80%) -->
+            <!-- Porcentaje de Financiación -->
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <label class="text-xs font-semibold text-slate-700">
+                <label class="text-xs font-semibold text-[#4A4E54]">
                   Porcentaje Financiado por el Banco
                 </label>
-                <span class="rounded-md bg-[#0B1120] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
+                <span class="rounded-md bg-[#111315] px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
                   {{ form.controls.financing_pct.value }} %
                 </span>
               </div>
@@ -201,100 +215,101 @@ interface DayOneFormControls {
                 max="100"
                 step="5"
                 formControlName="financing_pct"
-                class="h-1.5 w-full cursor-pointer rounded-lg bg-slate-200"
+                class="h-1.5 w-full cursor-pointer rounded-lg bg-[#E2E0D8]"
               />
 
-              <div class="flex justify-between font-mono text-[11px] text-slate-400">
+              <div class="flex justify-between font-mono text-[11px] text-[#7A7E85]">
                 <span>50 %</span>
                 <span>70 %</span>
-                <span class="font-bold text-[#0B1120]">80 % (Estándar)</span>
+                <span class="font-bold text-[#111315]">80 % (Estándar)</span>
                 <span>90 %</span>
                 <span>100 %</span>
               </div>
             </div>
 
-            <!-- Gastos Editables (Gestoría, Tasación, Inmobiliaria) -->
-            <div class="grid grid-cols-3 gap-2.5 rounded-xl border border-slate-200/80 bg-[#F6F7F9]/70 p-3">
+            <!-- Gastos Editables -->
+            <div class="grid grid-cols-3 gap-2.5 rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-3">
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500">Tasación (€)</label>
+                <label class="block text-[11px] font-semibold text-[#4A4E54]">Tasación (€)</label>
                 <input
                   type="text"
                   formControlName="appraisal_cost_eur"
-                  class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#0B1120]"
+                  class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:outline-none"
                 />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500">Gestoría (€)</label>
+                <label class="block text-[11px] font-semibold text-[#4A4E54]">Gestoría (€)</label>
                 <input
                   type="text"
                   formControlName="gestoria_cost_eur"
-                  class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#0B1120]"
+                  class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:outline-none"
                 />
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-slate-500">Com. Agencia (€)</label>
+                <label class="block text-[11px] font-semibold text-[#4A4E54]">Com. Agencia (€)</label>
                 <input
                   type="text"
                   formControlName="real_estate_agency_fee_eur"
-                  class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#0B1120]"
+                  class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-white px-2.5 py-1.5 font-mono text-xs tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:outline-none"
                 />
               </div>
             </div>
           </form>
         </section>
 
-        <!-- Columna Derecha (7 cols): Desglose Visual y CTA hacia el Auditor -->
-        <section class="space-y-5 lg:col-span-7">
+        <!-- Columna Derecha (8 cols): KPI + Donut Chart.js + Desglose Contable -->
+        <section class="space-y-5 lg:col-span-8">
           @if (errorMsg()) {
-            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-[#E11D48]">
+            <div class="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs font-semibold text-[#B91C1C]">
               {{ errorMsg() }}
             </div>
           }
+
           @if (result(); as res) {
-            <!-- Hero Card Obsidiana: Efectivo Total Necesario en Cuenta -->
-            <div class="rounded-2xl bg-[#0B1120] p-6 text-white">
+            <!-- Hero Card Ejecutiva: Efectivo Total Necesario en Cuenta -->
+            <div class="rounded-2xl border border-[#26292E] bg-[#111315] p-6 text-white">
               <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                  <span class="text-xs font-bold uppercase tracking-wider text-[#10B981]">
+                  <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#10B981]">
                     Efectivo Total Necesario en Cuenta el Día 1
                   </span>
-                  <div class="mt-2 font-display text-4xl font-extrabold tracking-tight tabular-nums text-white sm:text-5xl">
+                  <div class="mt-2 font-mono text-4xl font-bold tracking-tight tabular-nums text-white sm:text-5xl">
                     {{ fmtEur(res.total_cash_needed_day_one_eur) }}
                   </div>
-                  <p class="mt-1.5 text-xs text-slate-300">
+                  <p class="mt-2 text-xs text-[#C8C4BA]">
                     Incluye la entrada no financiada ({{ fmtDecimal(100 - toNum(res.financing_pct), 0) }} %) más un
-                    <strong class="text-white">{{ fmtPct(res.taxes_and_expenses_over_price_pct) }}</strong>
+                    <strong class="font-semibold text-white">{{ fmtPct(res.taxes_and_expenses_over_price_pct) }}</strong>
                     adicional sobre el precio en impuestos y gastos de compraventa.
                   </p>
                 </div>
 
                 @if (toNum(res.young_buyer_tax_savings_eur) > 0) {
-                  <div class="shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-4 py-3 text-right">
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
+                  <div class="shrink-0 rounded-xl border border-[#164E3B] bg-[#0F3D2E] px-4 py-3 text-right">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-[#BBDDD0]">
                       Ahorro Fiscal Tipo Joven
                     </span>
-                    <span class="font-mono text-xl font-extrabold tabular-nums text-[#10B981]">
+                    <span class="font-mono text-xl font-bold tabular-nums text-white">
                       -{{ fmtEur(res.young_buyer_tax_savings_eur) }}
                     </span>
                   </div>
                 }
               </div>
 
-              <!-- Barra Horizontal Apilada Proporcional (Entrada + Impuestos + Gastos) -->
+              <!-- Barra Proporcional Rápida -->
               <div class="mt-6">
-                <div class="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div class="flex h-3 w-full overflow-hidden rounded-full bg-[#26292E]">
                   <div
-                    class="bg-[#10B981] transition-all duration-300"
+                    class="bg-[#0F3D2E] transition-all duration-300"
                     [style.width.%]="downPaymentSharePct()"
                     title="Entrada no financiada"
                   ></div>
                   <div
-                    class="bg-[#E11D48] transition-all duration-300"
+                    class="bg-[#B91C1C] transition-all duration-300"
                     [style.width.%]="taxesSharePct()"
                     title="Impuestos Autonómicos"
                   ></div>
                   <div
-                    class="bg-sky-400 transition-all duration-300"
+                    class="bg-[#B45309] transition-all duration-300"
                     [style.width.%]="expensesSharePct()"
                     title="Notaría, Registro, Gestoría y Tasación"
                   ></div>
@@ -303,21 +318,21 @@ interface DayOneFormControls {
                 <div class="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
                   <div class="flex items-center gap-2">
                     <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#10B981]"></span>
-                    <span class="text-slate-300">Entrada:</span>
+                    <span class="text-[#C8C4BA]">Entrada:</span>
                     <strong class="whitespace-nowrap font-mono tabular-nums text-white">
                       {{ fmtEur(res.down_payment_eur) }}
                     </strong>
                   </div>
                   <div class="flex items-center gap-2">
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#E11D48]"></span>
-                    <span class="text-slate-300">Impuestos:</span>
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#EF4444]"></span>
+                    <span class="text-[#C8C4BA]">Impuestos:</span>
                     <strong class="whitespace-nowrap font-mono tabular-nums text-white">
                       {{ fmtEur(res.total_taxes_eur) }}
                     </strong>
                   </div>
                   <div class="flex items-center gap-2">
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-sky-400"></span>
-                    <span class="text-slate-300">Gastos Escritura:</span>
+                    <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-[#F59E0B]"></span>
+                    <span class="text-[#C8C4BA]">Gastos Escritura:</span>
                     <strong class="whitespace-nowrap font-mono tabular-nums text-white">
                       {{ fmtEur(res.total_formalization_expenses_eur) }}
                     </strong>
@@ -326,121 +341,170 @@ interface DayOneFormControls {
               </div>
             </div>
 
-            <!-- Desglose Partida a Partida -->
-            <div class="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <h3 class="font-display text-base font-bold text-[#0B1120]">
-                  Desglose Contable en {{ res.region.name }}
-                </h3>
-                <span class="rounded-md bg-[#F6F7F9] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-slate-700">
-                  Hipoteca resultante: {{ fmtEur(res.mortgage_principal_eur) }}
-                </span>
-              </div>
-
-              <p class="mt-2.5 rounded-xl bg-[#F6F7F9] px-3.5 py-2 text-xs text-slate-600">
-                {{ res.region.notes }}
-              </p>
-
-              @if (res.young_buyer_price_cap_warning) {
-                <div class="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-xs font-medium text-amber-900">
-                  ⚠ {{ res.young_buyer_price_cap_warning }}
-                </div>
-              }
-
-              <div class="mt-4 divide-y divide-slate-100 text-xs sm:text-sm">
-                <div class="flex items-center justify-between py-2.5">
-                  <span class="font-medium text-slate-700">
-                    Entrada aportada ({{ fmtDecimal(100 - toNum(res.financing_pct), 0) }} % del precio de {{ fmtEur(res.property_price_eur) }})
-                  </span>
-                  <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#0B1120]">
-                    {{ fmtEur(res.down_payment_eur) }}
-                  </span>
-                </div>
-
-                @if (res.property_regime === 'SECOND_HAND') {
-                  <div class="flex items-center justify-between py-2.5">
-                    <span class="font-medium text-slate-700">
-                      Impuesto de Transmisiones Patrimoniales (ITP · {{ fmtPct(res.applied_itp_pct) }})
-                    </span>
-                    <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#E11D48]">
-                      {{ fmtEur(res.itp_amount_eur) }}
-                    </span>
-                  </div>
-                } @else {
-                  <div class="flex items-center justify-between py-2.5">
-                    <span class="font-medium text-slate-700">
-                      {{ res.indirect_tax_name }} Obra Nueva ({{ fmtPct(res.applied_iva_pct) }})
-                    </span>
-                    <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#E11D48]">
-                      {{ fmtEur(res.iva_amount_eur) }}
-                    </span>
-                  </div>
-                  <div class="flex items-center justify-between py-2.5">
-                    <span class="font-medium text-slate-700">
-                      Actos Jurídicos Documentados Compraventa (AJD · {{ fmtPct(res.applied_ajd_pct) }})
-                    </span>
-                    <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#E11D48]">
-                      {{ fmtEur(res.ajd_amount_eur) }}
-                    </span>
-                  </div>
-                }
-
-                <div class="flex items-center justify-between py-2.5">
-                  <span class="text-slate-600">Arancel de Notaría (Escritura de Compraventa)</span>
-                  <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-800">
-                    {{ fmtEur(res.notary_cost_eur) }}
-                  </span>
-                </div>
-
-                <div class="flex items-center justify-between py-2.5">
-                  <span class="text-slate-600">Arancel de Registro de la Propiedad</span>
-                  <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-800">
-                    {{ fmtEur(res.registry_cost_eur) }}
-                  </span>
-                </div>
-
-                <div class="flex items-center justify-between py-2.5">
-                  <span class="text-slate-600">Gestoría y Tramitación Liquidación Impuestos</span>
-                  <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-800">
-                    {{ fmtEur(res.gestoria_cost_eur) }}
-                  </span>
-                </div>
-
-                <div class="flex items-center justify-between py-2.5">
-                  <span class="text-slate-600">Tasación Oficial Homologada (Banco de España)</span>
-                  <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-800">
-                    {{ fmtEur(res.appraisal_cost_eur) }}
-                  </span>
-                </div>
-
-                @if (toNum(res.real_estate_agency_fee_eur) > 0) {
-                  <div class="flex items-center justify-between py-2.5">
-                    <span class="text-slate-600">Honorarios Agencia Inmobiliaria</span>
-                    <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-800">
-                      {{ fmtEur(res.real_estate_agency_fee_eur) }}
-                    </span>
-                  </div>
-                }
-              </div>
-
-              <!-- CTA Directo Conectado al Store -->
-              <div class="mt-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 sm:flex-row">
+            <!-- Grid Interior: Gráfico Donut Chart.js (5 cols) + Desglose Contable (7 cols) -->
+            <div class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+              <!-- Donut Chart.js -->
+              <div class="flex flex-col justify-between rounded-2xl border border-[#E2E0D8] bg-white p-5 xl:col-span-5">
                 <div>
-                  <span class="block text-xs font-bold text-[#0B1120]">
-                    Capital de hipoteca a solicitar: {{ fmtEur(res.mortgage_principal_eur) }}
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A7E85]">
+                    Distribución del Desembolso
                   </span>
-                  <span class="block text-[11px] text-slate-600">
-                    Continúa al auditor con este capital y tasación precargados sin volver a escribirlos
+                  <h3 class="mt-1 text-base font-bold text-[#111315]">
+                    Peso de Entrada, Impuestos y Gastos
+                  </h3>
+                </div>
+
+                <div class="relative mx-auto my-4 h-56 w-full max-w-[260px]">
+                  <canvas #dayOneDoughnutCanvas></canvas>
+                </div>
+
+                <div class="space-y-2 border-t border-[#E2E0D8] pt-3 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2 text-[#4A4E54]">
+                      <span class="h-2.5 w-2.5 rounded-sm bg-[#0F3D2E]"></span>
+                      Entrada ({{ downPaymentSharePct() }} %)
+                    </span>
+                    <span class="font-mono font-bold tabular-nums text-[#111315]">
+                      {{ fmtEur(res.down_payment_eur) }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2 text-[#4A4E54]">
+                      <span class="h-2.5 w-2.5 rounded-sm bg-[#B91C1C]"></span>
+                      Impuestos CCAA ({{ taxesSharePct() }} %)
+                    </span>
+                    <span class="font-mono font-bold tabular-nums text-[#B91C1C]">
+                      {{ fmtEur(res.total_taxes_eur) }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2 text-[#4A4E54]">
+                      <span class="h-2.5 w-2.5 rounded-sm bg-[#B45309]"></span>
+                      Gastos Formalización ({{ expensesSharePct() }} %)
+                    </span>
+                    <span class="font-mono font-bold tabular-nums text-[#B45309]">
+                      {{ fmtEur(res.total_formalization_expenses_eur) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Desglose Contable -->
+              <div class="rounded-2xl border border-[#E2E0D8] bg-white p-5 sm:p-6 xl:col-span-7">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E0D8] pb-3">
+                  <h3 class="text-base font-bold text-[#111315]">
+                    Desglose Contable en {{ res.region.name }}
+                  </h3>
+                  <span class="rounded-md border border-[#E2E0D8] bg-[#F7F6F2] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-[#111315]">
+                    Hipoteca: {{ fmtEur(res.mortgage_principal_eur) }}
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  (click)="sendToAuditor(res)"
-                  class="w-full shrink-0 rounded-xl bg-[#059669] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 sm:w-auto"
-                >
-                  Auditar hipoteca por {{ fmtEur(res.mortgage_principal_eur) }} →
-                </button>
+                <p class="mt-3 rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] px-3.5 py-2 text-xs text-[#4A4E54]">
+                  {{ res.region.notes }}
+                </p>
+
+                @if (res.young_buyer_price_cap_warning) {
+                  <div class="mt-2.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs font-medium text-[#B45309]">
+                    ⚠ {{ res.young_buyer_price_cap_warning }}
+                  </div>
+                }
+
+                <div class="mt-4 divide-y divide-[#E2E0D8] text-xs sm:text-sm">
+                  <div class="flex items-center justify-between py-2.5">
+                    <span class="font-medium text-[#4A4E54]">
+                      Entrada aportada ({{ fmtDecimal(100 - toNum(res.financing_pct), 0) }} % sobre {{ fmtEur(res.property_price_eur) }})
+                    </span>
+                    <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#111315]">
+                      {{ fmtEur(res.down_payment_eur) }}
+                    </span>
+                  </div>
+
+                  @if (res.property_regime === 'SECOND_HAND') {
+                    <div class="flex items-center justify-between py-2.5">
+                      <span class="font-medium text-[#4A4E54]">
+                        Impuesto de Transmisiones Patrimoniales (ITP · {{ fmtPct(res.applied_itp_pct) }})
+                      </span>
+                      <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#B91C1C]">
+                        {{ fmtEur(res.itp_amount_eur) }}
+                      </span>
+                    </div>
+                  } @else {
+                    <div class="flex items-center justify-between py-2.5">
+                      <span class="font-medium text-[#4A4E54]">
+                        {{ res.indirect_tax_name }} Obra Nueva ({{ fmtPct(res.applied_iva_pct) }})
+                      </span>
+                      <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#B91C1C]">
+                        {{ fmtEur(res.iva_amount_eur) }}
+                      </span>
+                    </div>
+                    <div class="flex items-center justify-between py-2.5">
+                      <span class="font-medium text-[#4A4E54]">
+                        Actos Jurídicos Documentados (AJD · {{ fmtPct(res.applied_ajd_pct) }})
+                      </span>
+                      <span class="whitespace-nowrap font-mono font-bold tabular-nums text-[#B91C1C]">
+                        {{ fmtEur(res.ajd_amount_eur) }}
+                      </span>
+                    </div>
+                  }
+
+                  <div class="flex items-center justify-between py-2.5">
+                    <span class="text-[#4A4E54]">Arancel de Notaría (Escritura de Compraventa)</span>
+                    <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
+                      {{ fmtEur(res.notary_cost_eur) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between py-2.5">
+                    <span class="text-[#4A4E54]">Arancel de Registro de la Propiedad</span>
+                    <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
+                      {{ fmtEur(res.registry_cost_eur) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between py-2.5">
+                    <span class="text-[#4A4E54]">Gestoría y Tramitación Liquidación Impuestos</span>
+                    <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
+                      {{ fmtEur(res.gestoria_cost_eur) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between py-2.5">
+                    <span class="text-[#4A4E54]">Tasación Oficial Homologada (Banco de España)</span>
+                    <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
+                      {{ fmtEur(res.appraisal_cost_eur) }}
+                    </span>
+                  </div>
+
+                  @if (toNum(res.real_estate_agency_fee_eur) > 0) {
+                    <div class="flex items-center justify-between py-2.5">
+                      <span class="text-[#4A4E54]">Honorarios Agencia Inmobiliaria</span>
+                      <span class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
+                        {{ fmtEur(res.real_estate_agency_fee_eur) }}
+                      </span>
+                    </div>
+                  }
+                </div>
+
+                <!-- CTA Directo Conectado al Store -->
+                <div class="mt-6 flex flex-col items-center justify-between gap-3 rounded-xl border border-[#BBDDD0] bg-[#F0F7F4] p-4 sm:flex-row">
+                  <div>
+                    <span class="block text-xs font-bold text-[#111315]">
+                      Capital a solicitar: {{ fmtEur(res.mortgage_principal_eur) }}
+                    </span>
+                    <span class="block text-[11px] text-[#4A4E54]">
+                      Continúa al auditor con este capital y tasación precargados sin volver a escribirlos
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    (click)="sendToAuditor(res)"
+                    class="w-full shrink-0 rounded-xl bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#164E3B] sm:w-auto"
+                  >
+                    Auditar hipoteca por {{ fmtEur(res.mortgage_principal_eur) }} →
+                  </button>
+                </div>
               </div>
             </div>
           }
@@ -449,16 +513,21 @@ interface DayOneFormControls {
     </main>
   `
 })
-export class DayOneCostsPageComponent implements OnInit {
+export class DayOneCostsPageComponent implements OnInit, OnDestroy {
   private readonly api = inject(ValuriqApiService);
   private readonly workspace = inject(ValuriqWorkspaceService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly dayOneDoughnutCanvas =
+    viewChild<ElementRef<HTMLCanvasElement>>('dayOneDoughnutCanvas');
+
   readonly regions = signal<RegionTaxRule[]>([]);
   readonly selectedRegionCode = signal<string>('MADRID');
   readonly result = signal<DayOneCostsResult | null>(null);
   readonly errorMsg = signal<string | null>(null);
+
+  private chartInstance: Chart<'doughnut'> | null = null;
 
   readonly form = new FormGroup<DayOneFormControls>({
     property_price_eur: new FormControl<string>('275000', {
@@ -509,8 +578,18 @@ export class DayOneCostsPageComponent implements OnInit {
   });
 
   readonly expensesSharePct = computed<number>(() => {
-    return Math.max(3, 100 - this.downPaymentSharePct() - this.taxesSharePct());
+    return Math.max(1, 100 - this.downPaymentSharePct() - this.taxesSharePct());
   });
+
+  constructor() {
+    effect(() => {
+      const res = this.result();
+      const canvasRef = this.dayOneDoughnutCanvas();
+      if (res && canvasRef) {
+        this.renderDoughnut(res, canvasRef.nativeElement);
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.api.getSpanishTaxRegions().subscribe({
@@ -538,6 +617,10 @@ export class DayOneCostsPageComponent implements OnInit {
     this.calculate();
   }
 
+  ngOnDestroy(): void {
+    this.destroyChart();
+  }
+
   setRegime(regime: PropertyTaxRegime): void {
     this.form.controls.property_regime.setValue(regime);
   }
@@ -547,7 +630,10 @@ export class DayOneCostsPageComponent implements OnInit {
   }
 
   priceSliderValue(): number {
-    return Math.max(60000, Math.min(1000000, toNumber(this.form.controls.property_price_eur.value) || 275000));
+    return Math.max(
+      60000,
+      Math.min(1000000, toNumber(this.form.controls.property_price_eur.value) || 275000)
+    );
   }
 
   onPriceSliderInput(event: Event): void {
@@ -602,5 +688,61 @@ export class DayOneCostsPageComponent implements OnInit {
 
   toNum(value: string | number | null | undefined): number {
     return toNumber(value);
+  }
+
+  private renderDoughnut(
+    res: DayOneCostsResult,
+    canvas: HTMLCanvasElement
+  ): void {
+    this.destroyChart();
+
+    const config: ChartConfiguration<'doughnut'> = {
+      type: 'doughnut',
+      data: {
+        labels: [
+          'Entrada no financiada',
+          'Impuestos autonómicos',
+          'Notaría, Registro y otros'
+        ],
+        datasets: [
+          {
+            data: [
+              toNumber(res.down_payment_eur),
+              toNumber(res.total_taxes_eur),
+              toNumber(res.total_formalization_expenses_eur)
+            ],
+            backgroundColor: ['#0F3D2E', '#B91C1C', '#B45309'],
+            borderColor: '#FFFFFF',
+            borderWidth: 2,
+            hoverOffset: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '66%',
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) =>
+                `${ctx.label}: ${formatEurEs(ctx.parsed)}`
+            }
+          }
+        }
+      }
+    };
+
+    this.chartInstance = new Chart(canvas, config);
+  }
+
+  private destroyChart(): void {
+    if (this.chartInstance) {
+      this.chartInstance.destroy();
+      this.chartInstance = null;
+    }
   }
 }

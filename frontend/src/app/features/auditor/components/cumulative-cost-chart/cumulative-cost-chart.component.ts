@@ -27,18 +27,18 @@ Chart.register(...registerables);
     @let res = auditResult();
 
     <div class="space-y-5">
-      <!-- GRÁFICA 1: BARRAS HORIZONTALES APILADAS (COMPOSICIÓN DEL COSTE TOTAL) -->
-      <section class="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+      <!-- GRÁFICA 1: BARRAS HORIZONTALES APILADAS -->
+      <section class="rounded-2xl border border-[#E2E0D8] bg-white p-5 sm:p-6">
         <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
-            <h3 class="font-display text-base font-bold text-[#0B1120]">
+            <h3 class="text-base font-bold text-[#111315]">
               Composición del Desembolso Total (Capital + Intereses + Vinculaciones)
             </h3>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-[#7A7E85]">
               Peso relativo de los seguros y productos vinculados en el coste real de cada escenario
             </p>
           </div>
-          <span class="rounded-md bg-[#F6F7F9] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-slate-600">
+          <span class="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-[#B91C1C]">
             Sobrecoste banco en seguros: {{ fmtEur(res.scenario_a_all_bonified.total_linked_overcost_eur) }}
           </span>
         </div>
@@ -48,14 +48,14 @@ Chart.register(...registerables);
         </div>
       </section>
 
-      <!-- GRÁFICA 2: EVOLUCIÓN ACUMULADA / CURVA DE AHORRO NETO (SIN CÍRCULOS FIJOS) -->
-      <section class="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+      <!-- GRÁFICA 2: EVOLUCIÓN ACUMULADA / CURVA DE AHORRO NETO -->
+      <section class="rounded-2xl border border-[#E2E0D8] bg-white p-5 sm:p-6">
         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h3 class="font-display text-base font-bold text-[#0B1120]">
+            <h3 class="text-base font-bold text-[#111315]">
               Evolución Temporal Acumulada y Punto de Equilibrio
             </h3>
-            <p class="mt-0.5 text-xs text-slate-500">
+            <p class="mt-0.5 text-xs text-[#7A7E85]">
               @if (res.verdict.break_even_year === 1) {
                 El Escenario C (Óptimo Valuriq) ahorra dinero desde el primer año hasta el año {{ res.scenario_c_optimal.yearly_summary.length }}.
               } @else if (res.verdict.break_even_year !== null) {
@@ -66,14 +66,14 @@ Chart.register(...registerables);
             </p>
           </div>
 
-          <div class="inline-flex rounded-xl border border-slate-200/80 bg-[#F6F7F9] p-1">
+          <div class="inline-flex rounded-xl border border-[#E2E0D8] bg-[#F2EFE9] p-1">
             <button
               type="button"
               (click)="setMode('cumulative')"
               [class]="
                 chartMode() === 'cumulative'
-                  ? 'rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#0B1120] shadow-2xs transition'
-                  : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#0B1120]'
+                  ? 'rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#111315] transition'
+                  : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-[#7A7E85] transition hover:text-[#111315]'
               "
             >
               Coste Acumulado
@@ -83,8 +83,8 @@ Chart.register(...registerables);
               (click)="setMode('savings')"
               [class]="
                 chartMode() === 'savings'
-                  ? 'rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#059669] shadow-2xs transition'
-                  : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#0B1120]'
+                  ? 'rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-[#0F3D2E] transition'
+                  : 'rounded-lg px-3 py-1.5 text-xs font-semibold text-[#7A7E85] transition hover:text-[#111315]'
               "
             >
               Curva de Ahorro Neto
@@ -201,7 +201,7 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
           {
             label: 'Capital + Gastos Iniciales',
             data: capitalPlusFees,
-            backgroundColor: '#0B1120',
+            backgroundColor: '#111315',
             borderRadius: 4,
             barThickness: 26
           },
@@ -215,7 +215,7 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
           {
             label: 'Seguros y Vinculaciones',
             data: linkedCosts,
-            backgroundColor: ['#E11D48', '#94A3B8', '#059669'],
+            backgroundColor: ['#B91C1C', '#94A3B8', '#0F3D2E'],
             borderRadius: 4,
             barThickness: 26
           }
@@ -233,7 +233,7 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
           legend: {
             position: 'top',
             labels: {
-              color: '#334155',
+              color: '#4A4E54',
               font: {
                 family: 'Inter, system-ui, sans-serif',
                 size: 11,
@@ -244,10 +244,10 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
             }
           },
           tooltip: {
-            backgroundColor: '#0B1120',
-            titleColor: '#F8FAFC',
-            bodyColor: '#E2E8F0',
-            borderColor: '#334155',
+            backgroundColor: '#111315',
+            titleColor: '#F7F6F2',
+            bodyColor: '#E2E0D8',
+            borderColor: '#26292E',
             borderWidth: 1,
             padding: 10,
             cornerRadius: 8,
@@ -260,7 +260,7 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
           x: {
             stacked: true,
             ticks: {
-              color: '#64748B',
+              color: '#7A7E85',
               font: { size: 11 },
               callback: (val) =>
                 new Intl.NumberFormat('es-ES', {
@@ -269,13 +269,13 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
                 }).format(Number(val)) + ' €'
             },
             grid: {
-              color: '#E2E8F0'
+              color: '#EFECE4'
             }
           },
           y: {
             stacked: true,
             ticks: {
-              color: '#0B1120',
+              color: '#111315',
               font: {
                 family: 'Inter, system-ui, sans-serif',
                 size: 11,
@@ -322,8 +322,8 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
         {
           label: 'Escenario A · 100 % Banco',
           data: dataA,
-          borderColor: '#E11D48',
-          backgroundColor: 'rgba(225, 29, 72, 0.04)',
+          borderColor: '#B91C1C',
+          backgroundColor: 'rgba(185, 28, 28, 0.04)',
           borderWidth: 2.2,
           pointRadius: 0,
           pointHoverRadius: 6,
@@ -345,14 +345,14 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
         {
           label: 'Escenario C · Óptimo Valuriq',
           data: dataC,
-          borderColor: '#059669',
-          backgroundColor: 'rgba(5, 150, 105, 0.09)',
+          borderColor: '#0F3D2E',
+          backgroundColor: 'rgba(15, 61, 46, 0.08)',
           borderWidth: 2.8,
           fill: true,
           pointRadius: 0,
           pointHoverRadius: 6,
           pointHitRadius: 16,
-          pointBackgroundColor: '#059669',
+          pointBackgroundColor: '#0F3D2E',
           tension: 0.3
         }
       ];
@@ -370,8 +370,8 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
         {
           label: 'Ahorro Acumulado Escenario C (Óptimo) vs. Banco (A)',
           data: savingsCvsA,
-          borderColor: '#059669',
-          backgroundColor: 'rgba(5, 150, 105, 0.10)',
+          borderColor: '#0F3D2E',
+          backgroundColor: 'rgba(15, 61, 46, 0.10)',
           borderWidth: 2.8,
           fill: true,
           pointRadius: 0,
@@ -382,8 +382,8 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
         {
           label: 'Ahorro Acumulado Escenario B (0 % Banco) vs. Banco (A)',
           data: savingsBvsA,
-          borderColor: '#0B1120',
-          backgroundColor: 'rgba(11, 17, 32, 0.04)',
+          borderColor: '#111315',
+          backgroundColor: 'rgba(17, 19, 21, 0.04)',
           borderWidth: 2,
           borderDash: [5, 4],
           pointRadius: 0,
@@ -411,7 +411,7 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
           legend: {
             position: 'top',
             labels: {
-              color: '#334155',
+              color: '#4A4E54',
               font: {
                 family: 'Inter, system-ui, sans-serif',
                 size: 11,
@@ -422,10 +422,10 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
             }
           },
           tooltip: {
-            backgroundColor: '#0B1120',
-            titleColor: '#F8FAFC',
-            bodyColor: '#E2E8F0',
-            borderColor: '#334155',
+            backgroundColor: '#111315',
+            titleColor: '#F7F6F2',
+            bodyColor: '#E2E0D8',
+            borderColor: '#26292E',
             borderWidth: 1,
             padding: 11,
             cornerRadius: 8,
@@ -440,17 +440,17 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
         scales: {
           x: {
             ticks: {
-              color: '#64748B',
+              color: '#7A7E85',
               maxTicksLimit: 15,
               font: { size: 11 }
             },
             grid: {
-              color: '#F1F5F9'
+              color: '#F2EFE9'
             }
           },
           y: {
             ticks: {
-              color: '#64748B',
+              color: '#7A7E85',
               font: { size: 11 },
               callback: (value) => {
                 const n = Number(value);
@@ -463,7 +463,7 @@ export class CumulativeCostChartComponent implements AfterViewInit, OnDestroy {
               }
             },
             grid: {
-              color: '#E2E8F0'
+              color: '#EFECE4'
             }
           }
         }

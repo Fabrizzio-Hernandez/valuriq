@@ -2,16 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-paper: #F7F6F2;
+  --surface-card: #FFFFFF;
+  --surface-muted: #F2EFE9;
+  --border-hairline: #E2E0D8;
+  --ink-primary: #111315;
+  --ink-secondary: #4A4E54;
+  --accent-forest: #0F3D2E;
+  --accent-savings: #047857;
+  --accent-trap: #B91C1C;
+  --accent-amber: #B45309;
+  --scrollbar-thumb: #9A958A;
+  --scrollbar-track: #EFECE4;
+}
+
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #F6F7F9;
-    color: #0B1120;
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  h1, h2, .font-editorial {
+    font-family: 'Newsreader', Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+
+  h3, h4 {
+    font-family: 'Inter', system-ui, sans-serif;
   }
 
   table, .font-mono, .tabular-nums {
@@ -25,21 +45,37 @@
 
 /* Estilizado limpio para sliders ejecutivos */
 input[type="range"] {
-  accent-color: #0B1120;
+  accent-color: #0F3D2E;
 }
 
-/* Scrollbar sutil para el panel izquierdo sticky y tablas */
-::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+/* Estilizado estándar de scrollbar con contraste >= 3:1 */
+html,
+.scroller {
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+
+/* Fallback legado para navegadores WebKit sin soporte de scrollbar-color */
+@supports not (scrollbar-color: auto) {
+  html,
+  .scroller {
+    scrollbar-width: auto;
+  }
+
+  html::-webkit-scrollbar,
+  .scroller::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  html::-webkit-scrollbar-track,
+  .scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  html::-webkit-scrollbar-thumb,
+  .scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }

@@ -1,7 +1,37 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { ValuriqWorkspaceService } from '../../core/services/valuriq-workspace.service';
+import {
+  DEFAULT_VALURIQ_OFFER,
+  ValuriqWorkspaceService
+} from '../../core/services/valuriq-workspace.service';
+import {
+  formatDecimalEs,
+  formatEurEs,
+  formatPctEs
+} from '../../core/utils/decimal-format';
+
+function computeFrenchMonthlyPayment(
+  principal: number,
+  annualTinPct: number,
+  months: number
+): number {
+  if (principal <= 0 || months <= 0) {
+    return 0;
+  }
+  const monthlyRate = annualTinPct / 100 / 12;
+  if (monthlyRate === 0) {
+    return principal / months;
+  }
+  const factor = Math.pow(1 + monthlyRate, months);
+  return (principal * (monthlyRate * factor)) / (factor - 1);
+}
 
 @Component({
   selector: 'app-home-hub-page',
@@ -9,192 +39,350 @@ import { ValuriqWorkspaceService } from '../../core/services/valuriq-workspace.s
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:py-16">
-      <!-- Hero Editorial Despejado -->
-      <section class="mx-auto max-w-3xl text-center">
-        <span
-          class="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white px-3.5 py-1 text-xs font-bold text-[#0B1120]"
-        >
-          <span class="h-2 w-2 rounded-full bg-[#059669]"></span>
-          Motor Financiero en Aritmética Decimal Exacta · Ley 5/2019 LCCI
-        </span>
-
-        <h1 class="mt-5 font-display text-3xl font-extrabold tracking-tight text-[#0B1120] sm:text-5xl">
-          Descubre el coste real de tu hipoteca antes de firmar
-        </h1>
-
-        <p class="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-          Los simuladores bancarios solo te enseñan la cuota mensual bonificada.
-          <strong class="font-semibold text-[#0B1120]">Valuriq</strong> audita la TAE Real Oculta, las Primas Únicas Financiadas (PUF), el año exacto en que debes cancelar cada seguro y el efectivo real que necesitas en cuenta el Día 1.
-        </p>
-      </section>
-
-      <!-- 4 Tarjetas Accionables Formuladas como Preguntas Reales del Comprador -->
-      <section class="mt-12 grid grid-cols-1 gap-5 md:grid-cols-2">
-        <!-- Tarjeta 1: Gastos Día 1 -->
-        <a
-          routerLink="/gastos-compra"
-          class="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 transition hover:border-[#0B1120]"
-        >
-          <div>
-            <div class="flex items-center justify-between">
-              <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F6F7F9] text-[#0B1120] transition group-hover:bg-[#0B1120] group-hover:text-white">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
-                </svg>
-              </div>
-              <span class="rounded-md bg-[#F6F7F9] px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                17 CCAA + Ceuta y Melilla
-              </span>
-            </div>
-
-            <h2 class="mt-4 font-display text-xl font-bold text-[#0B1120] group-hover:text-[#059669]">
-              ¿Cuánto dinero necesito ahorrado el día 1?
-            </h2>
-            <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Calcula la entrada, el ITP o IVA+AJD exacto de tu Comunidad Autónoma (incluyendo tipo reducido joven) y los gastos de notaría, registro y tasación.
-            </p>
+    <main class="mx-auto max-w-[1520px] px-5 py-8 sm:px-8 lg:px-10 lg:py-11">
+      <!-- HERO EDITORIAL EN 2 COLUMNAS -->
+      <section class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+        <!-- Columna Izquierda: Propuesta de Valor Editorial y CTAs Directos -->
+        <div class="lg:col-span-6">
+          <div class="inline-flex items-center gap-2 border-b border-[#0F3D2E] pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F3D2E]">
+            Auditoría Hipotecaria Independiente · España
           </div>
 
-          <div class="mt-6 flex items-center gap-2 text-xs font-bold text-[#0B1120] group-hover:text-[#059669]">
-            <span>Calcular efectivo para la firma</span>
-            <svg class="h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
-          </div>
-        </a>
+          <h1 class="mt-4 font-editorial text-4xl font-semibold leading-[1.06] tracking-tight text-[#111315] sm:text-5xl xl:text-[54px]">
+            La matemática real que tu banco no enseña en la oferta.
+          </h1>
 
-        <!-- Tarjeta 2: Auditor de Vinculaciones -->
-        <a
-          routerLink="/auditor"
-          class="group flex flex-col justify-between rounded-2xl border-2 border-[#059669] bg-white p-6 transition hover:bg-emerald-50/15"
-        >
-          <div>
-            <div class="flex items-center justify-between">
-              <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#059669] text-white">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                </svg>
-              </div>
-              <span class="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#059669] ring-1 ring-emerald-200/80">
-                Herramienta Principal · PUF + Plan por Años
-              </span>
-            </div>
+          <p class="mt-5 max-w-2xl text-[15px] leading-relaxed text-[#4A4E54] sm:text-base">
+            Los simuladores comerciales solo muestran la cuota bonificada. <strong class="font-semibold text-[#111315]">Valuriq</strong> evalúa las <span class="font-mono font-semibold text-[#111315]">2<sup>N</sup></span> combinaciones posibles de vinculaciones, destapa el interés compuesto de los seguros PUF financiados, aplica el ITP/AJD de las 19 Comunidades Autónomas y enfrenta hasta 3 ofertas bancarias cara a cara.
+          </p>
 
-            <h2 class="mt-4 font-display text-xl font-bold text-[#0B1120] group-hover:text-[#059669]">
-              ¿Me compensan los seguros y vinculaciones del banco?
-            </h2>
-            <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Audita todas las combinaciones posibles de productos vinculados, destapa la TAE Real Oculta y descubre en qué año exacto debes cancelar cada seguro.
-            </p>
-          </div>
+          <!-- CTAs Principales -->
+          <div class="mt-7 flex flex-wrap items-center gap-3">
+            <a
+              routerLink="/auditor"
+              class="inline-flex items-center gap-2 rounded-xl bg-[#0F3D2E] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#164E3B] sm:text-sm"
+            >
+              <span>Auditar mi oferta hipotecaria</span>
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </a>
 
-          <div class="mt-6 flex items-center gap-2 text-xs font-bold text-[#059669]">
-            <span>Abrir Auditor de Vinculaciones</span>
-            <svg class="h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
-          </div>
-        </a>
+            <a
+              routerLink="/comparar"
+              class="inline-flex items-center gap-2 rounded-xl border border-[#111315] bg-white px-5 py-3 text-xs font-semibold text-[#111315] transition hover:bg-[#111315] hover:text-white sm:text-sm"
+            >
+              <span>Enfrentar 3 bancos</span>
+            </a>
 
-        <!-- Tarjeta 3: Batalla de Bancos -->
-        <a
-          routerLink="/comparar"
-          class="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 transition hover:border-[#0B1120]"
-        >
-          <div>
-            <div class="flex items-center justify-between">
-              <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F6F7F9] text-[#0B1120] transition group-hover:bg-[#0B1120] group-hover:text-white">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                </svg>
-              </div>
-              <span class="rounded-md bg-[#F6F7F9] px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                Comparador Cara a Cara
-              </span>
-            </div>
-
-            <h2 class="mt-4 font-display text-xl font-bold text-[#0B1120] group-hover:text-[#059669]">
-              Tengo 2 o 3 ofertas: ¿qué banco es mejor de verdad?
-            </h2>
-            <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Enfrenta hasta 3 propuestas (Fija bonificada vs. Fija digital sin vinculaciones vs. Mixta) comparando el Escenario Óptimo real de cada entidad.
-            </p>
-          </div>
-
-          <div class="mt-6 flex items-center gap-2 text-xs font-bold text-[#0B1120] group-hover:text-[#059669]">
-            <span>Iniciar Batalla de Bancos</span>
-            <svg class="h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
-          </div>
-        </a>
-
-        <!-- Tarjeta 4: Amortización Anticipada -->
-        <a
-          routerLink="/amortizacion"
-          class="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 transition hover:border-[#0B1120]"
-        >
-          <div>
-            <div class="flex items-center justify-between">
-              <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F6F7F9] text-[#0B1120] transition group-hover:bg-[#0B1120] group-hover:text-white">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <span class="rounded-md bg-[#F6F7F9] px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                Ahorro de Intereses
-              </span>
-            </div>
-
-            <h2 class="mt-4 font-display text-xl font-bold text-[#0B1120] group-hover:text-[#059669]">
-              Ya tengo hipoteca: ¿reduzco plazo o cuota?
-            </h2>
-            <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Simula aportaciones puntuales, mensuales o anuales descontando comisiones legales y comprueba cuántos años e intereses recortas.
-            </p>
-          </div>
-
-          <div class="mt-6 flex items-center gap-2 text-xs font-bold text-[#0B1120] group-hover:text-[#059669]">
-            <span>Simular amortización anticipada</span>
-            <svg class="h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
-          </div>
-        </a>
-      </section>
-
-      <!-- Banner Discreto Inferior de Acceso Instantáneo a Casos de Trampa Real -->
-      <section class="mt-10 rounded-2xl border border-slate-200/90 bg-[#0B1120] p-6 text-white">
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#10B981]">
-              Demostración Instantánea
-            </span>
-            <h3 class="mt-1 font-display text-base font-bold text-white sm:text-lg">
-              ¿Solo quieres ver cómo funciona? Prueba un caso real de trampa bancaria en 1 clic
-            </h3>
-            <p class="mt-0.5 text-xs text-slate-300">
-              Carga directamente en el auditor una oferta real con Seguro de Vida PUF de 12.000 € financiado o una hipoteca fija con 4 vinculaciones.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               (click)="launchPresetInAuditor('fija_trampa_puf')"
-              class="rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-700"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs font-semibold text-[#B91C1C] transition hover:border-[#B91C1C]"
             >
-              Probar Trampa Seguro PUF (12.000 €) →
-            </button>
-            <button
-              type="button"
-              (click)="launchPresetInAuditor('fija_tipica_trampa')"
-              class="rounded-xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20"
-            >
-              Probar Fija 2,60 % vs. 3,40 % →
+              <span>Cargar caso trampa PUF</span>
             </button>
           </div>
+
+          <!-- Franja de Garantías Técnicas -->
+          <div class="mt-9 grid grid-cols-3 divide-x divide-[#E2E0D8] border-y border-[#E2E0D8] py-4">
+            <div class="pr-3">
+              <div class="font-mono text-lg font-bold tabular-nums text-[#111315] sm:text-xl">19 CCAA</div>
+              <div class="mt-0.5 text-[11px] text-[#7A7E85]">ITP, IVA y tipo joven</div>
+            </div>
+            <div class="px-3 sm:px-5">
+              <div class="font-mono text-lg font-bold tabular-nums text-[#111315] sm:text-xl">2<sup>12</sup> combos</div>
+              <div class="mt-0.5 text-[11px] text-[#7A7E85]">Plan óptimo por años</div>
+            </div>
+            <div class="pl-3 sm:pl-5">
+              <div class="font-mono text-lg font-bold tabular-nums text-[#0F3D2E] sm:text-xl">Decimal</div>
+              <div class="mt-0.5 text-[11px] text-[#7A7E85]">0 coma flotante · LCCI</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Mini-Simulador Interactivo en Vivo "Detector de Trampa PUF" -->
+        <div class="lg:col-span-6">
+          <div class="overflow-hidden rounded-2xl border border-[#E2E0D8] bg-white">
+            <!-- Cabecera Oscura Ejecutiva -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#26292E] bg-[#111315] px-5 py-3.5 text-white">
+              <div class="flex items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-[#10B981]"></span>
+                <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#F7F6F2]">
+                  Simulador en Vivo · Trampa Seguro PUF Financiado
+                </span>
+              </div>
+              <span class="rounded border border-[#26292E] bg-[#1D2024] px-2 py-0.5 font-mono text-[10px] text-[#C8C4BA]">
+                Respuesta 0 ms
+              </span>
+            </div>
+
+            <div class="space-y-5 p-5 sm:p-6">
+              <!-- Controles Interactivos -->
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <!-- Capital -->
+                <div class="rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-3.5">
+                  <div class="flex items-baseline justify-between">
+                    <label for="hero-principal" class="text-xs font-semibold text-[#4A4E54]">
+                      Capital Hipoteca
+                    </label>
+                    <span class="font-mono text-sm font-bold tabular-nums text-[#111315]">
+                      {{ fmtEur(principalEur()) }}
+                    </span>
+                  </div>
+                  <input
+                    id="hero-principal"
+                    type="range"
+                    min="100000"
+                    max="500000"
+                    step="10000"
+                    [value]="principalEur()"
+                    (input)="onPrincipalInput($event)"
+                    class="mt-2.5 h-1.5 w-full cursor-pointer rounded-lg bg-[#E2E0D8]"
+                  />
+                  <div class="mt-1 flex justify-between font-mono text-[10px] text-[#7A7E85]">
+                    <span>100k €</span>
+                    <span>300k €</span>
+                    <span>500k €</span>
+                  </div>
+                </div>
+
+                <!-- Importe PUF -->
+                <div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2]/60 p-3.5">
+                  <div class="flex items-baseline justify-between">
+                    <label for="hero-puf" class="text-xs font-semibold text-[#B91C1C]">
+                      Seguro PUF Financiado
+                    </label>
+                    <span class="font-mono text-sm font-bold tabular-nums text-[#B91C1C]">
+                      {{ fmtEur(pufAmountEur()) }}
+                    </span>
+                  </div>
+                  <input
+                    id="hero-puf"
+                    type="range"
+                    min="3000"
+                    max="20000"
+                    step="500"
+                    [value]="pufAmountEur()"
+                    (input)="onPufInput($event)"
+                    class="mt-2.5 h-1.5 w-full cursor-pointer rounded-lg bg-[#FECACA]"
+                  />
+                  <div class="mt-1 flex justify-between font-mono text-[10px] text-[#B91C1C]/80">
+                    <span>3.000 €</span>
+                    <span>11.500 €</span>
+                    <span>20.000 €</span>
+                  </div>
+                </div>
+
+                <!-- TIN -->
+                <div class="rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-3.5">
+                  <div class="flex items-baseline justify-between">
+                    <label for="hero-tin" class="text-xs font-semibold text-[#4A4E54]">
+                      TIN Aplicado
+                    </label>
+                    <span class="font-mono text-sm font-bold tabular-nums text-[#111315]">
+                      {{ fmtPct(tinPct()) }}
+                    </span>
+                  </div>
+                  <input
+                    id="hero-tin"
+                    type="range"
+                    min="2.0"
+                    max="4.5"
+                    step="0.05"
+                    [value]="tinPct()"
+                    (input)="onTinInput($event)"
+                    class="mt-2.5 h-1.5 w-full cursor-pointer rounded-lg bg-[#E2E0D8]"
+                  />
+                  <div class="mt-1 flex justify-between font-mono text-[10px] text-[#7A7E85]">
+                    <span>2,00 %</span>
+                    <span>3,25 %</span>
+                    <span>4,50 %</span>
+                  </div>
+                </div>
+
+                <!-- Plazo -->
+                <div class="rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-3.5">
+                  <div class="flex items-baseline justify-between">
+                    <label for="hero-term" class="text-xs font-semibold text-[#4A4E54]">
+                      Plazo Hipoteca
+                    </label>
+                    <span class="font-mono text-sm font-bold tabular-nums text-[#111315]">
+                      {{ termYears() }} años
+                    </span>
+                  </div>
+                  <input
+                    id="hero-term"
+                    type="range"
+                    min="15"
+                    max="35"
+                    step="1"
+                    [value]="termYears()"
+                    (input)="onTermInput($event)"
+                    class="mt-2.5 h-1.5 w-full cursor-pointer rounded-lg bg-[#E2E0D8]"
+                  />
+                  <div class="mt-1 flex justify-between font-mono text-[10px] text-[#7A7E85]">
+                    <span>15 años</span>
+                    <span>25 años</span>
+                    <span>35 años</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- KPIs Resultantes Instantáneos -->
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div class="rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-3.5">
+                  <span class="block text-[10px] font-semibold uppercase tracking-wider text-[#7A7E85]">
+                    Cuota Mensual Real
+                  </span>
+                  <div class="mt-1 font-mono text-lg font-bold tabular-nums text-[#111315]">
+                    {{ fmtEur(pufSimulation().monthlyWithPuf) }}
+                  </div>
+                  <span class="mt-0.5 block font-mono text-[11px] font-semibold tabular-nums text-[#B91C1C]">
+                    +{{ fmtEur(pufSimulation().monthlyDelta) }}/mes por la PUF
+                  </span>
+                </div>
+
+                <div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3.5">
+                  <span class="block text-[10px] font-semibold uppercase tracking-wider text-[#B91C1C]">
+                    Intereses Ocultos PUF
+                  </span>
+                  <div class="mt-1 font-mono text-lg font-bold tabular-nums text-[#B91C1C]">
+                    +{{ fmtEur(pufSimulation().hiddenPufInterest) }}
+                  </div>
+                  <span class="mt-0.5 block font-mono text-[11px] font-semibold tabular-nums text-[#B91C1C]">
+                    +{{ fmtDecimal(pufSimulation().interestOverheadPct, 1) }} % extra sobre prima
+                  </span>
+                </div>
+
+                <div class="rounded-xl border border-[#26292E] bg-[#111315] p-3.5 text-white">
+                  <span class="block text-[10px] font-semibold uppercase tracking-wider text-[#C8C4BA]">
+                    Coste Total Real PUF
+                  </span>
+                  <div class="mt-1 font-mono text-lg font-bold tabular-nums text-white">
+                    {{ fmtEur(pufSimulation().totalPaidForPuf) }}
+                  </div>
+                  <span class="mt-0.5 block text-[11px] text-[#C8C4BA]">
+                    Financiado a {{ termYears() }} años
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                (click)="sendSimulatedCaseToAuditor()"
+                class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#111315] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#0F3D2E] sm:text-sm"
+              >
+                <span>Auditar este caso completo en aritmética Decimal</span>
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TIRA HORIZONTAL DE 4 MÓDULOS DE TRABAJO -->
+      <section class="mt-10 overflow-hidden rounded-2xl border border-[#E2E0D8] bg-white">
+        <div class="border-b border-[#E2E0D8] bg-[#F2EFE9]/70 px-5 py-3">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#4A4E54]">
+            Flujo Completo de Auditoría Hipotecaria
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 divide-y divide-[#E2E0D8] md:grid-cols-2 md:divide-x md:divide-y-0 xl:grid-cols-4">
+          <a
+            routerLink="/gastos-compra"
+            class="group flex flex-col justify-between p-5 transition hover:bg-[#F7F6F2]"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-[#0F3D2E]">01</span>
+                <span class="rounded border border-[#E2E0D8] bg-[#F7F6F2] px-2 py-0.5 text-[10px] font-semibold text-[#4A4E54]">
+                  19 CCAA
+                </span>
+              </div>
+              <h2 class="mt-3 font-editorial text-xl font-semibold text-[#111315] group-hover:text-[#0F3D2E]">
+                Gastos Día 1
+              </h2>
+              <p class="mt-1.5 text-xs leading-relaxed text-[#4A4E54]">
+                Calcula la entrada no financiada, ITP o IVA+AJD autonómico (incluida bonificación joven), notaría, registro y tasación.
+              </p>
+            </div>
+            <div class="mt-4 text-xs font-semibold text-[#0F3D2E]">
+              Calcular efectivo en cuenta →
+            </div>
+          </a>
+
+          <a
+            routerLink="/auditor"
+            class="group flex flex-col justify-between p-5 transition hover:bg-[#F7F6F2]"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-[#0F3D2E]">02</span>
+                <span class="rounded border border-[#BBDDD0] bg-[#F0F7F4] px-2 py-0.5 text-[10px] font-semibold text-[#047857]">
+                  Motor Principal
+                </span>
+              </div>
+              <h2 class="mt-3 font-editorial text-xl font-semibold text-[#111315] group-hover:text-[#0F3D2E]">
+                Auditor TAE Real
+              </h2>
+              <p class="mt-1.5 text-xs leading-relaxed text-[#4A4E54]">
+                Compara 2<sup>N</sup> combinaciones, detecta primas PUF financiadas, genera el plan óptimo por años y evalúa el límite 35 % BdE.
+              </p>
+            </div>
+            <div class="mt-4 text-xs font-semibold text-[#0F3D2E]">
+              Auditar vinculaciones →
+            </div>
+          </a>
+
+          <a
+            routerLink="/comparar"
+            class="group flex flex-col justify-between p-5 transition hover:bg-[#F7F6F2]"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-[#0F3D2E]">03</span>
+                <span class="rounded border border-[#E2E0D8] bg-[#F7F6F2] px-2 py-0.5 text-[10px] font-semibold text-[#4A4E54]">
+                  Hasta 3 Bancos
+                </span>
+              </div>
+              <h2 class="mt-3 font-editorial text-xl font-semibold text-[#111315] group-hover:text-[#0F3D2E]">
+                Batalla de Bancos
+              </h2>
+              <p class="mt-1.5 text-xs leading-relaxed text-[#4A4E54]">
+                Enfrenta Fija con PUF vs. Fija Digital vs. Mixta comparando el Escenario Óptimo de cada banco y su curva de coste año a año.
+              </p>
+            </div>
+            <div class="mt-4 text-xs font-semibold text-[#0F3D2E]">
+              Comparar ofertas cara a cara →
+            </div>
+          </a>
+
+          <a
+            routerLink="/amortizacion"
+            class="group flex flex-col justify-between p-5 transition hover:bg-[#F7F6F2]"
+          >
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-xs font-bold text-[#0F3D2E]">04</span>
+                <span class="rounded border border-[#E2E0D8] bg-[#F7F6F2] px-2 py-0.5 text-[10px] font-semibold text-[#4A4E54]">
+                  Ley 5/2019
+                </span>
+              </div>
+              <h2 class="mt-3 font-editorial text-xl font-semibold text-[#111315] group-hover:text-[#0F3D2E]">
+                Amortización Anticipada
+              </h2>
+              <p class="mt-1.5 text-xs leading-relaxed text-[#4A4E54]">
+                Simula aportaciones puntuales o periódicas comparando reducir plazo frente a reducir cuota descontando comisiones legales.
+              </p>
+            </div>
+            <div class="mt-4 text-xs font-semibold text-[#0F3D2E]">
+              Simular reducción de plazo →
+            </div>
+          </a>
         </div>
       </section>
     </main>
@@ -204,10 +392,113 @@ export class HomeHubPageComponent {
   private readonly router = inject(Router);
   private readonly workspace = inject(ValuriqWorkspaceService);
 
+  readonly principalEur = signal<number>(220000);
+  readonly pufAmountEur = signal<number>(12000);
+  readonly tinPct = signal<number>(2.85);
+  readonly termYears = signal<number>(30);
+
+  readonly pufSimulation = computed(() => {
+    const principal = this.principalEur();
+    const puf = this.pufAmountEur();
+    const tin = this.tinPct();
+    const months = this.termYears() * 12;
+
+    const monthlyWithoutPuf = computeFrenchMonthlyPayment(principal, tin, months);
+    const monthlyWithPuf = computeFrenchMonthlyPayment(principal + puf, tin, months);
+    const monthlyDelta = Math.max(0, monthlyWithPuf - monthlyWithoutPuf);
+    const totalPaidForPuf = monthlyDelta * months;
+    const hiddenPufInterest = Math.max(0, totalPaidForPuf - puf);
+    const interestOverheadPct = puf > 0 ? (hiddenPufInterest / puf) * 100 : 0;
+
+    return {
+      monthlyWithoutPuf,
+      monthlyWithPuf,
+      monthlyDelta,
+      totalPaidForPuf,
+      hiddenPufInterest,
+      interestOverheadPct
+    };
+  });
+
+  onPrincipalInput(event: Event): void {
+    this.principalEur.set(Number((event.target as HTMLInputElement).value));
+  }
+
+  onPufInput(event: Event): void {
+    this.pufAmountEur.set(Number((event.target as HTMLInputElement).value));
+  }
+
+  onTinInput(event: Event): void {
+    this.tinPct.set(Number((event.target as HTMLInputElement).value));
+  }
+
+  onTermInput(event: Event): void {
+    this.termYears.set(Number((event.target as HTMLInputElement).value));
+  }
+
+  sendSimulatedCaseToAuditor(): void {
+    const offer = structuredClone(DEFAULT_VALURIQ_OFFER);
+    const puf = this.pufAmountEur();
+    const tinBonified = this.tinPct();
+    const baseTin = Math.min(8, tinBonified + 0.4).toFixed(2);
+
+    offer.offer_name = `Simulación PUF ${formatEurEs(puf)} · ${this.termYears()} años`;
+    offer.bank_name = 'Oferta Simulada con PUF';
+    offer.principal_eur = this.principalEur().toFixed(2);
+    offer.term_months = this.termYears() * 12;
+    offer.mortgage_type = 'FIXED';
+    offer.base_tin_pct = baseTin;
+    offer.linked_products = [
+      {
+        id: 'nomina',
+        name: 'Domiciliación de Nómina',
+        category: 'PAYROLL',
+        bonus_pct: '0.20',
+        annual_bank_cost_eur: '0.00',
+        annual_market_cost_eur: '0.00',
+        apply_ipc: false,
+        annual_age_increase_pct: '0.00',
+        payment_mode: 'ANNUAL',
+        puf_amount_eur: '0.00',
+        puf_coverage_years: 10
+      },
+      {
+        id: 'vida_puf',
+        name: 'Seguro de Vida PUF Financiado',
+        category: 'LIFE_INSURANCE',
+        bonus_pct: '0.20',
+        annual_bank_cost_eur: '0.00',
+        annual_market_cost_eur: '210.00',
+        apply_ipc: true,
+        annual_age_increase_pct: '2.50',
+        payment_mode: 'PUF_FINANCED',
+        puf_amount_eur: puf.toFixed(2),
+        puf_coverage_years: 10
+      }
+    ];
+
+    this.workspace.updateActiveOffer(offer);
+    this.workspace.activePresetId.set(null);
+    this.workspace.activeSlug.set(null);
+    void this.router.navigate(['/auditor']);
+  }
+
   launchPresetInAuditor(presetId: string): void {
     this.workspace.activePresetId.set(presetId);
     this.workspace.activeSlug.set(null);
     this.workspace.hasCustomAuditorContext.set(false);
     void this.router.navigate(['/auditor']);
+  }
+
+  fmtEur(value: number): string {
+    return formatEurEs(value);
+  }
+
+  fmtPct(value: number): string {
+    return formatPctEs(value, 2);
+  }
+
+  fmtDecimal(value: number, digits: number = 1): string {
+    return formatDecimalEs(value, digits);
   }
 }

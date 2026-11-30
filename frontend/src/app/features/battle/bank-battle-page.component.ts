@@ -1,14 +1,13 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   OnDestroy,
   OnInit,
-  ViewChild,
   effect,
   inject,
-  signal
+  signal,
+  viewChild
 } from '@angular/core';
 import {
   FormArray,
@@ -24,8 +23,12 @@ import {
   CategoryScale,
   Chart,
   ChartConfiguration,
+  Filler,
   Legend,
+  LineController,
+  LineElement,
   LinearScale,
+  PointElement,
   Tooltip
 } from 'chart.js';
 
@@ -53,7 +56,18 @@ import {
   toSafeInt
 } from '../../core/utils/decimal-format';
 
-Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
+Chart.register(
+  BarController,
+  BarElement,
+  LineController,
+  LineElement,
+  PointElement,
+  Filler,
+  CategoryScale,
+  LinearScale,
+  Tooltip,
+  Legend
+);
 
 interface DrawerLinkedProductControls {
   id: FormControl<string>;
@@ -93,18 +107,18 @@ interface DrawerOfferFormControls {
   imports: [ReactiveFormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+    <main class="mx-auto max-w-[1520px] px-5 py-8 sm:px-8 lg:px-10">
       <!-- Cabecera Ejecutiva -->
-      <div class="mb-7 flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-5 lg:flex-row lg:items-end">
+      <header class="mb-7 flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 lg:flex-row lg:items-end">
         <div>
-          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#059669]">
-            Paso 3 · Batalla de Bancos (2 a 3 Ofertas)
-          </div>
-          <h1 class="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B1120] sm:text-3xl">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F3D2E]">
+            Paso 03 · Batalla de Bancos (2 a 3 Ofertas)
+          </span>
+          <h1 class="mt-1.5 font-editorial text-3xl font-semibold tracking-tight text-[#111315] sm:text-4xl">
             Comparador Multi-Oferta por Escenario Óptimo (C)
           </h1>
-          <p class="mt-1 text-sm text-slate-600">
-            Valuriq optimiza primero cada banco con su algoritmo 2<sup>N</sup> y enfrenta sus mejores estrategias (desembolso neto total y TAE Real Oculta).
+          <p class="mt-1.5 max-w-3xl text-xs text-[#4A4E54] sm:text-sm">
+            Valuriq optimiza primero cada banco con su algoritmo 2<sup>N</sup> y enfrenta sus mejores estrategias (desembolso neto total, curva año a año y TAE Real Oculta).
           </p>
         </div>
 
@@ -113,9 +127,9 @@ interface DrawerOfferFormControls {
             type="button"
             (click)="loadThreeBanksPreset()"
             [disabled]="loading()"
-            class="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-bold text-[#0B1120] shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+            class="inline-flex items-center gap-2 rounded-xl border border-[#E2E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#111315] transition hover:border-[#111315] disabled:opacity-50"
           >
-            <svg class="h-3.5 w-3.5 text-[#059669]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <svg class="h-3.5 w-3.5 text-[#0F3D2E]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             Cargar preset de 3 bancos (Fija PUF vs. Fija Digital 2,85 % vs. Mixta 5 años)
@@ -126,53 +140,51 @@ interface DrawerOfferFormControls {
               type="button"
               (click)="openNewOfferDrawer()"
               [disabled]="loading()"
-              class="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1120] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#164E3B] disabled:opacity-50"
             >
               <span>+ Añadir oferta ({{ offers().length }}/3)</span>
             </button>
           }
         </div>
-      </div>
+      </header>
 
       @if (errorMsg()) {
-        <div class="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-[#E11D48]">
+        <div class="mb-6 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs font-semibold text-[#B91C1C]">
           {{ errorMsg() }}
         </div>
       }
 
       @if (battleResult(); as battle) {
-        <div class="space-y-6">
+        <div class="space-y-6 pb-10">
           <!-- 1. TARJETA DEL BANCO GANADOR -->
-          <section class="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#0B1120] p-6 text-white shadow-sm sm:p-7">
-            <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#10B981]/10 blur-3xl"></div>
-
-            <div class="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <section class="rounded-2xl border border-[#26292E] bg-[#111315] p-6 text-white sm:p-7">
+            <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
               <div class="max-w-3xl">
                 <div class="flex flex-wrap items-center gap-2.5">
-                  <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-[#10B981]">
-                    🏆 Banco Ganador · #1 {{ battle.winner_bank_name }}
+                  <span class="inline-flex items-center gap-1.5 rounded-lg border border-[#164E3B] bg-[#0F3D2E] px-3 py-1 text-xs font-semibold text-white">
+                    Banco Ganador · #1 {{ battle.winner_bank_name }}
                   </span>
-                  <span class="rounded-lg border border-slate-700/80 bg-slate-800/90 px-2.5 py-1 text-xs font-medium text-slate-300">
+                  <span class="rounded-lg border border-[#26292E] bg-[#1D2024] px-2.5 py-1 text-xs font-medium text-[#C8C4BA]">
                     {{ battle.winner_offer_name }}
                   </span>
                 </div>
 
-                <h2 class="mt-3 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+                <h2 class="mt-3.5 font-editorial text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                   {{ battle.battle_verdict_headline }}
                 </h2>
-                <p class="mt-1.5 text-xs leading-relaxed text-slate-300">
+                <p class="mt-2 text-xs leading-relaxed text-[#C8C4BA] sm:text-sm">
                   {{ battle.battle_verdict_explanation }}
                 </p>
               </div>
 
-              <div class="flex shrink-0 flex-col items-start rounded-2xl border border-emerald-500/30 bg-emerald-950/35 px-5 py-4 lg:items-end">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300/90">
+              <div class="flex shrink-0 flex-col items-start rounded-xl border border-[#164E3B] bg-[#0F3D2E] px-5 py-4 lg:items-end">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-[#BBDDD0]">
                   Ahorro vs. Peor Oferta
                 </span>
-                <p class="mt-1 whitespace-nowrap font-mono text-2xl font-extrabold tracking-tight tabular-nums text-[#10B981] sm:text-3xl">
+                <p class="mt-1 whitespace-nowrap font-mono text-2xl font-bold tracking-tight tabular-nums text-white sm:text-3xl">
                   {{ fmtEur(battle.savings_vs_last_eur) }}
                 </p>
-                <span class="mt-0.5 text-xs font-medium text-slate-300">
+                <span class="mt-1 text-xs font-medium text-[#BBDDD0]">
                   Ventaja frente al 2.º banco: <strong class="font-mono font-bold tabular-nums text-white">{{ fmtEur(battle.savings_vs_second_eur) }}</strong>
                 </span>
               </div>
@@ -191,28 +203,28 @@ interface DrawerOfferFormControls {
               <article
                 [class]="
                   entry.is_winner
-                    ? 'flex flex-col justify-between rounded-2xl border-2 border-[#059669] bg-white p-6 shadow-md ring-4 ring-emerald-500/10'
-                    : 'flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm'
+                    ? 'flex flex-col justify-between rounded-2xl border-2 border-[#0F3D2E] bg-white p-6'
+                    : 'flex flex-col justify-between rounded-2xl border border-[#E2E0D8] bg-white p-6'
                 "
               >
                 <div>
                   <!-- Cabecera Ranking + Acciones Editar / Eliminar -->
                   <div class="flex items-start justify-between gap-2">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2.5">
                       <span
                         [class]="
                           entry.is_winner
-                            ? 'inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#059669] font-mono text-xs font-extrabold text-white'
-                            : 'inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 font-mono text-xs font-extrabold text-slate-700'
+                            ? 'inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#0F3D2E] font-mono text-xs font-bold text-white'
+                            : 'inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] font-mono text-xs font-bold text-[#111315]'
                         "
                       >
                         #{{ entry.rank }}
                       </span>
                       <div>
-                        <span class="block font-display text-base font-extrabold text-[#0B1120]">
+                        <span class="block text-base font-bold text-[#111315]">
                           {{ entry.offer.bank_name }}
                         </span>
-                        <span class="block text-xs text-slate-500">
+                        <span class="block text-xs text-[#7A7E85]">
                           {{ entry.offer.offer_name }}
                         </span>
                       </div>
@@ -222,15 +234,15 @@ interface DrawerOfferFormControls {
                       <button
                         type="button"
                         (click)="openEditOfferDrawer(findOfferIndex(entry))"
-                        class="rounded-lg border border-slate-200/90 bg-[#F6F7F9] px-2.5 py-1.5 text-xs font-bold text-[#0B1120] transition hover:border-slate-300 hover:bg-slate-200/70"
+                        class="rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-2.5 py-1.5 text-xs font-semibold text-[#111315] transition hover:border-[#111315]"
                       >
-                        Editar oferta
+                        Editar
                       </button>
                       @if (offers().length > 2) {
                         <button
                           type="button"
                           (click)="removeOffer(findOfferIndex(entry))"
-                          class="rounded-lg border border-slate-200/80 bg-white px-2 py-1.5 text-xs font-semibold text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-[#E11D48]"
+                          class="rounded-lg border border-[#E2E0D8] bg-white px-2 py-1.5 text-xs font-semibold text-[#7A7E85] transition hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                           title="Eliminar oferta de la comparativa"
                         >
                           ✕
@@ -242,31 +254,31 @@ interface DrawerOfferFormControls {
                   <!-- Badge Diferencia vs Ganador -->
                   <div class="mt-3">
                     @if (entry.is_winner) {
-                      <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-bold text-[#059669]">
-                        ✓ Mejor Opción Matemática (Escenario C Óptimo)
+                      <span class="inline-flex items-center gap-1 rounded-md border border-[#BBDDD0] bg-[#F0F7F4] px-2.5 py-1 text-xs font-semibold text-[#047857]">
+                        ✓ Mejor Opción Matemática (Escenario Óptimo C)
                       </span>
                     } @else {
-                      <span class="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#E11D48]">
+                      <span class="inline-flex items-center gap-1 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#B91C1C]">
                         +{{ fmtEur(entry.diff_vs_winner_eur) }} más cara que #1 {{ battle.winner_bank_name }}
                       </span>
                     }
                   </div>
 
                   <!-- KPI Principal: Desembolso Neto Total (Escenario C) -->
-                  <div class="mt-4 rounded-xl border border-slate-200/80 bg-[#F6F7F9]/80 p-4">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <div class="mt-4 rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-4">
+                    <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A7E85]">
                       Desembolso Neto Total (Escenario Óptimo C)
                     </span>
                     <p
                       [class]="
                         entry.is_winner
-                          ? 'mt-1 whitespace-nowrap font-mono text-2xl font-extrabold tabular-nums text-[#059669]'
-                          : 'mt-1 whitespace-nowrap font-mono text-2xl font-extrabold tabular-nums text-[#0B1120]'
+                          ? 'mt-1 whitespace-nowrap font-mono text-2xl font-bold tabular-nums text-[#0F3D2E]'
+                          : 'mt-1 whitespace-nowrap font-mono text-2xl font-bold tabular-nums text-[#111315]'
                       "
                     >
                       {{ fmtEur(entry.optimal_scenario.total_cost_eur) }}
                     </p>
-                    <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                    <div class="mt-1 flex items-center justify-between text-xs text-[#4A4E54]">
                       <span>Capital: {{ fmtEur(entry.offer.principal_eur) }}</span>
                       <span>{{ entry.offer.term_months / 12 }} años · {{ translateType(entry.offer.mortgage_type) }}</span>
                     </div>
@@ -274,64 +286,64 @@ interface DrawerOfferFormControls {
 
                   <!-- Métricas Clave Head-to-Head -->
                   <dl class="mt-4 space-y-2.5 text-xs">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <dt class="text-slate-500">Cuota Hipoteca (Mes 1)</dt>
-                      <dd class="whitespace-nowrap font-mono text-sm font-bold tabular-nums text-[#0B1120]">
+                    <div class="flex items-center justify-between border-b border-[#E2E0D8] pb-2">
+                      <dt class="text-[#4A4E54]">Cuota Hipoteca (Mes 1)</dt>
+                      <dd class="whitespace-nowrap font-mono text-sm font-bold tabular-nums text-[#111315]">
                         {{ fmtEur(entry.optimal_scenario.initial_monthly_payment_eur) }}/mes
                       </dd>
                     </div>
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <dt class="text-slate-500">Cuota Real Mes 1 (con seguros)</dt>
-                      <dd class="whitespace-nowrap font-mono text-sm font-bold tabular-nums text-[#0B1120]">
+                    <div class="flex items-center justify-between border-b border-[#E2E0D8] pb-2">
+                      <dt class="text-[#4A4E54]">Cuota Real Mes 1 (con seguros)</dt>
+                      <dd class="whitespace-nowrap font-mono text-sm font-bold tabular-nums text-[#111315]">
                         {{ fmtEur(getMonth1RealOutflow(entry)) }}/mes
                       </dd>
                     </div>
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <dt class="text-slate-500">TIN Efectivo Óptimo</dt>
-                      <dd class="whitespace-nowrap font-mono font-bold tabular-nums text-slate-800">
+                    <div class="flex items-center justify-between border-b border-[#E2E0D8] pb-2">
+                      <dt class="text-[#4A4E54]">TIN Efectivo Óptimo</dt>
+                      <dd class="whitespace-nowrap font-mono font-bold tabular-nums text-[#111315]">
                         {{ fmtPct(entry.optimal_scenario.effective_initial_tin_pct) }}
                       </dd>
                     </div>
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <dt class="font-semibold text-[#0B1120]">TAE Real Oculta</dt>
+                    <div class="flex items-center justify-between border-b border-[#E2E0D8] pb-2">
+                      <dt class="font-semibold text-[#111315]">TAE Real Oculta</dt>
                       <dd
                         [class]="
                           entry.is_winner
-                            ? 'whitespace-nowrap font-mono text-sm font-extrabold tabular-nums text-[#059669]'
-                            : 'whitespace-nowrap font-mono text-sm font-extrabold tabular-nums text-[#0B1120]'
+                            ? 'whitespace-nowrap font-mono text-sm font-bold tabular-nums text-[#047857]'
+                            : 'whitespace-nowrap font-mono text-sm font-bold tabular-nums text-[#111315]'
                         "
                       >
                         {{ fmtPct(entry.optimal_scenario.tae_real_pct) }}
                       </dd>
                     </div>
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                      <dt class="text-slate-500">Intereses Totales</dt>
-                      <dd class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-700">
+                    <div class="flex items-center justify-between border-b border-[#E2E0D8] pb-2">
+                      <dt class="text-[#4A4E54]">Intereses Totales</dt>
+                      <dd class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
                         {{ fmtEur(entry.optimal_scenario.total_interest_eur) }}
                       </dd>
                     </div>
                     <div class="flex items-center justify-between">
-                      <dt class="text-slate-500">Vinculaciones + Mercado Libre</dt>
-                      <dd class="whitespace-nowrap font-mono font-semibold tabular-nums text-slate-700">
+                      <dt class="text-[#4A4E54]">Vinculaciones + Mercado Libre</dt>
+                      <dd class="whitespace-nowrap font-mono font-semibold tabular-nums text-[#111315]">
                         {{ fmtEur(sumInsurances(entry)) }}
                       </dd>
                     </div>
                   </dl>
 
                   <!-- Estrategia Óptima de Vinculaciones -->
-                  <div class="mt-4 space-y-2 border-t border-slate-200/80 pt-3.5 text-xs">
+                  <div class="mt-4 space-y-2 border-t border-[#E2E0D8] pt-3.5 text-xs">
                     <div>
-                      <span class="text-[11px] font-bold uppercase tracking-wider text-[#059669]">
+                      <span class="text-[11px] font-bold uppercase tracking-wider text-[#047857]">
                         ✓ Aceptar en Banco ({{ getAcceptedNames(entry).length }})
                       </span>
                       <div class="mt-1.5 flex flex-wrap gap-1.5">
                         @if (getAcceptedNames(entry).length === 0) {
-                          <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          <span class="rounded-md bg-[#F2EFE9] px-2 py-0.5 text-[11px] font-medium text-[#4A4E54]">
                             0 vinculaciones (100% libre)
                           </span>
                         } @else {
                           @for (prod of getAcceptedNames(entry); track prod) {
-                            <span class="rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">
+                            <span class="rounded-md border border-[#BBDDD0] bg-[#F0F7F4] px-2 py-0.5 text-[11px] font-semibold text-[#0F3D2E]">
                               ✓ {{ prod }}
                             </span>
                           }
@@ -341,12 +353,12 @@ interface DrawerOfferFormControls {
 
                     @if (getRejectedNames(entry).length > 0) {
                       <div>
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#E11D48]">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#B91C1C]">
                           ✗ Rechazar / Contratar Fuera ({{ getRejectedNames(entry).length }})
                         </span>
                         <div class="mt-1.5 flex flex-wrap gap-1.5">
                           @for (prod of getRejectedNames(entry); track prod) {
-                            <span class="rounded-md border border-rose-200 bg-rose-50/70 px-2 py-0.5 text-[11px] font-semibold text-rose-900">
+                            <span class="rounded-md border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
                               ✗ {{ prod }}
                             </span>
                           }
@@ -357,11 +369,11 @@ interface DrawerOfferFormControls {
                 </div>
 
                 <!-- Botón inferior: Auditar este banco en profundidad -->
-                <div class="mt-5 border-t border-slate-200/70 pt-3.5">
+                <div class="mt-5 border-t border-[#E2E0D8] pt-3.5">
                   <button
                     type="button"
                     (click)="sendBankToAuditor(entry)"
-                    class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-[#F6F7F9] px-3 py-2 text-xs font-bold text-[#0B1120] transition hover:border-slate-300 hover:bg-slate-200/70"
+                    class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold text-[#111315] transition hover:border-[#111315] hover:bg-[#111315] hover:text-white"
                   >
                     <span>Auditar {{ entry.offer.bank_name }} a fondo</span>
                     <span>→</span>
@@ -371,29 +383,53 @@ interface DrawerOfferFormControls {
             }
           </section>
 
-          <!-- 3. GRÁFICA COMPARATIVA CHART.JS DE DESEMBOLSO TOTAL -->
-          <section class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-            <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-              <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Desglose Visual Comparativo
+          <!-- 3. DOBLE GRÁFICA COMPARATIVA CHART.JS -->
+          <section class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+            <!-- Gráfica 1: Curva de Desembolso Acumulado Año a Año -->
+            <div class="rounded-2xl border border-[#E2E0D8] bg-white p-6">
+              <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <div>
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A7E85]">
+                    Evolución Temporal · Escenario Óptimo
+                  </span>
+                  <h3 class="mt-0.5 text-base font-bold text-[#111315]">
+                    Desembolso Acumulado Año a Año (Año 1 → Fin)
+                  </h3>
+                </div>
+                <span class="rounded-md border border-[#E2E0D8] bg-[#F7F6F2] px-2.5 py-1 font-mono text-[11px] font-medium text-[#4A4E54]">
+                  Detecta años de cruce
                 </span>
-                <h3 class="mt-0.5 font-display text-base font-bold text-[#0B1120]">
-                  Desembolso Neto Total por Banco (Capital + Intereses + Seguros y Gastos)
-                </h3>
               </div>
 
-              <a
-                routerLink="/amortizacion"
-                class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-[#F6F7F9] px-3.5 py-2 text-xs font-bold text-[#0B1120] transition hover:bg-slate-200/70"
-              >
-                <span>Simular Amortización Anticipada</span>
-                <span>→</span>
-              </a>
+              <div class="mt-4 h-[290px] w-full">
+                <canvas #battleCurveCanvas></canvas>
+              </div>
             </div>
 
-            <div class="mt-4 h-[280px] w-full">
-              <canvas #battleChartCanvas></canvas>
+            <!-- Gráfica 2: Composición por Partidas (Barras Apiladas) -->
+            <div class="rounded-2xl border border-[#E2E0D8] bg-white p-6">
+              <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                <div>
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A7E85]">
+                    Desglose Total por Partida
+                  </span>
+                  <h3 class="mt-0.5 text-base font-bold text-[#111315]">
+                    Capital + Intereses + Seguros y Gastos
+                  </h3>
+                </div>
+
+                <a
+                  routerLink="/amortizacion"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] px-3.5 py-2 text-xs font-semibold text-[#111315] transition hover:border-[#111315]"
+                >
+                  <span>Simular Amortización</span>
+                  <span>→</span>
+                </a>
+              </div>
+
+              <div class="mt-4 h-[290px] w-full">
+                <canvas #battleChartCanvas></canvas>
+              </div>
             </div>
           </section>
         </div>
@@ -404,18 +440,18 @@ interface DrawerOfferFormControls {
         <div class="fixed inset-0 z-50 flex justify-end">
           <!-- Backdrop -->
           <div
-            class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
+            class="fixed inset-0 bg-[#111315]/50 backdrop-blur-[1px] transition-opacity"
             (click)="closeDrawer()"
           ></div>
 
           <!-- Panel Lateral -->
-          <div class="relative z-10 flex h-full w-full max-w-xl flex-col overflow-y-auto bg-[#F6F7F9] p-5 shadow-2xl sm:p-6">
-            <div class="mb-4 flex items-center justify-between border-b border-slate-200 pb-3">
+          <div class="relative z-10 flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-[#E2E0D8] bg-[#F7F6F2] p-5 shadow-2xl scroller sm:p-6">
+            <div class="mb-4 flex items-center justify-between border-b border-[#E2E0D8] pb-3">
               <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[#059669]">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F3D2E]">
                   Configuración Individual de Oferta
                 </span>
-                <h3 class="font-display text-lg font-extrabold text-[#0B1120]">
+                <h3 class="font-editorial text-xl font-semibold text-[#111315]">
                   @if (isCreatingNewOffer()) {
                     Añadir Oferta #{{ (editingOfferIndex() ?? 0) + 1 }} a la Batalla
                   } @else {
@@ -426,7 +462,7 @@ interface DrawerOfferFormControls {
               <button
                 type="button"
                 (click)="closeDrawer()"
-                class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100"
+                class="rounded-xl border border-[#E2E0D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#4A4E54] transition hover:border-[#111315] hover:text-[#111315]"
               >
                 Cerrar ✕
               </button>
@@ -438,54 +474,54 @@ interface DrawerOfferFormControls {
               class="space-y-4"
             >
               <!-- Datos Principales del Banco -->
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div class="rounded-2xl border border-[#E2E0D8] bg-white p-4">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-[#7A7E85]">
                   1. Condiciones del Banco
                 </h4>
 
                 <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label class="block text-xs font-semibold text-slate-600">Entidad Bancaria</label>
+                    <label class="block text-xs font-semibold text-[#4A4E54]">Entidad Bancaria</label>
                     <input
                       type="text"
                       formControlName="bank_name"
-                      class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 text-xs font-semibold text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                      class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 text-xs font-semibold text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-semibold text-slate-600">Nombre de Oferta</label>
+                    <label class="block text-xs font-semibold text-[#4A4E54]">Nombre de Oferta</label>
                     <input
                       type="text"
                       formControlName="offer_name"
-                      class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 text-xs font-medium text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                      class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 text-xs font-medium text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div>
-                    <label class="block text-xs font-semibold text-slate-600">Capital (€)</label>
+                    <label class="block text-xs font-semibold text-[#4A4E54]">Capital (€)</label>
                     <input
                       type="text"
                       formControlName="principal_eur"
-                      class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                      class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label class="block text-xs font-semibold text-slate-600">Plazo (años)</label>
+                    <label class="block text-xs font-semibold text-[#4A4E54]">Plazo (años)</label>
                     <input
                       type="number"
                       formControlName="term_years"
                       min="1"
                       max="40"
-                      class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                      class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div class="col-span-2 sm:col-span-1">
-                    <label class="block text-xs font-semibold text-slate-600">Modalidad</label>
+                    <label class="block text-xs font-semibold text-[#4A4E54]">Modalidad</label>
                     <select
                       formControlName="mortgage_type"
-                      class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-2.5 py-2 text-xs font-semibold text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                      class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-2.5 py-2 text-xs font-semibold text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                     >
                       <option value="FIXED">Fija</option>
                       <option value="MIXED">Mixta</option>
@@ -497,66 +533,66 @@ interface DrawerOfferFormControls {
                 <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   @if (drawerForm.controls.mortgage_type.value !== 'VARIABLE') {
                     <div>
-                      <label class="block text-xs font-semibold text-slate-600">TIN Base Sin Bonif. (%)</label>
+                      <label class="block text-xs font-semibold text-[#4A4E54]">TIN Base Sin Bonif. (%)</label>
                       <input
                         type="text"
                         formControlName="base_tin_pct"
-                        class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                        class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                       />
                     </div>
                   }
                   @if (drawerForm.controls.mortgage_type.value === 'MIXED') {
                     <div>
-                      <label class="block text-xs font-semibold text-slate-600">Años Tramo Fijo</label>
+                      <label class="block text-xs font-semibold text-[#4A4E54]">Años Tramo Fijo</label>
                       <input
                         type="number"
                         formControlName="fixed_years"
                         min="1"
                         max="39"
-                        class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                        class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                       />
                     </div>
                   }
                   @if (drawerForm.controls.mortgage_type.value !== 'FIXED') {
                     <div>
-                      <label class="block text-xs font-semibold text-slate-600">Euríbor Est. (%)</label>
+                      <label class="block text-xs font-semibold text-[#4A4E54]">Euríbor Est. (%)</label>
                       <input
                         type="text"
                         formControlName="euribor_pct"
-                        class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                        class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label class="block text-xs font-semibold text-slate-600">Diferencial Base (%)</label>
+                      <label class="block text-xs font-semibold text-[#4A4E54]">Diferencial Base (%)</label>
                       <input
                         type="text"
                         formControlName="differential_pct"
-                        class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                        class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                       />
                     </div>
                   }
                   <div>
-                    <label class="block text-xs font-semibold text-slate-600">Tasación (€)</label>
+                    <label class="block text-xs font-semibold text-[#4A4E54]">Tasación (€)</label>
                     <input
                       type="text"
                       formControlName="appraisal_cost_eur"
-                      class="mt-1 w-full rounded-lg border border-slate-200 bg-[#F6F7F9] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                      class="mt-1 w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] px-3 py-2 font-mono text-xs font-bold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
 
-              <!-- Productos Vinculados (Acordeones Compactos) -->
-              <div class="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+              <!-- Productos Vinculados -->
+              <div class="rounded-2xl border border-[#E2E0D8] bg-white p-4">
                 <div class="flex items-center justify-between">
-                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-[#7A7E85]">
                     2. Vinculaciones ({{ linkedProductsArray.length }}/12)
                   </h4>
                   @if (linkedProductsArray.length < 12) {
                     <button
                       type="button"
                       (click)="addDrawerLinkedProduct()"
-                      class="rounded-lg border border-slate-200 bg-[#F6F7F9] px-2.5 py-1 text-xs font-bold text-[#059669] transition hover:bg-emerald-50"
+                      class="rounded-lg border border-[#BBDDD0] bg-[#F0F7F4] px-2.5 py-1 text-xs font-bold text-[#0F3D2E] transition hover:bg-[#0F3D2E] hover:text-white"
                     >
                       + Añadir vinculación
                     </button>
@@ -567,17 +603,17 @@ interface DrawerOfferFormControls {
                   @for (prodCtrl of linkedProductsArray.controls; track $index; let idx = $index) {
                     <div
                       [formGroupName]="idx"
-                      class="rounded-xl border border-slate-200/80 bg-[#F6F7F9]/70 p-3"
+                      class="rounded-xl border border-[#E2E0D8] bg-[#F7F6F2] p-3"
                     >
                       <div class="flex items-center justify-between gap-2">
                         <input
                           type="text"
                           formControlName="name"
-                          class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-[#0B1120]"
+                          class="w-full rounded-md border border-[#E2E0D8] bg-white px-2.5 py-1 text-xs font-bold text-[#111315]"
                         />
                         <select
                           formControlName="payment_mode"
-                          class="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#0B1120]"
+                          class="rounded-md border border-[#E2E0D8] bg-white px-2 py-1 text-[11px] font-semibold text-[#111315]"
                         >
                           <option value="ANNUAL">Pago Anual</option>
                           <option value="PUF_FINANCED">PUF Financiada</option>
@@ -585,7 +621,7 @@ interface DrawerOfferFormControls {
                         <button
                           type="button"
                           (click)="removeDrawerLinkedProduct(idx)"
-                          class="rounded-md px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-rose-50 hover:text-[#E11D48]"
+                          class="rounded-md px-2 py-1 text-xs font-semibold text-[#7A7E85] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                         >
                           ✕
                         </button>
@@ -593,77 +629,77 @@ interface DrawerOfferFormControls {
 
                       <div class="mt-2 grid grid-cols-3 gap-2 text-xs">
                         <div>
-                          <label class="block text-[11px] text-slate-500">Bonif. (-%)</label>
+                          <label class="block text-[11px] text-[#4A4E54]">Bonif. (-%)</label>
                           <input
                             type="text"
                             formControlName="bonus_pct"
-                            class="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#059669]"
+                            class="mt-0.5 w-full rounded-md border border-[#E2E0D8] bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#047857]"
                           />
                         </div>
                         @if (prodCtrl.controls.payment_mode.value === 'PUF_FINANCED') {
                           <div>
-                            <label class="block text-[11px] font-semibold text-[#E11D48]">Importe PUF (€)</label>
+                            <label class="block text-[11px] font-semibold text-[#B91C1C]">Importe PUF (€)</label>
                             <input
                               type="text"
                               formControlName="puf_amount_eur"
-                              class="mt-0.5 w-full rounded-md border border-rose-200 bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#E11D48]"
+                              class="mt-0.5 w-full rounded-md border border-[#FECACA] bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#B91C1C]"
                             />
                           </div>
                           <div>
-                            <label class="block text-[11px] font-semibold text-[#E11D48]">Años cobertura</label>
+                            <label class="block text-[11px] font-semibold text-[#B91C1C]">Años cobertura</label>
                             <input
                               type="number"
                               formControlName="puf_coverage_years"
                               min="1"
                               max="40"
-                              class="mt-0.5 w-full rounded-md border border-rose-200 bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#0B1120]"
+                              class="mt-0.5 w-full rounded-md border border-[#FECACA] bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#111315]"
                             />
                           </div>
                         } @else {
                           <div>
-                            <label class="block text-[11px] text-slate-500">Banco (€/año)</label>
+                            <label class="block text-[11px] text-[#4A4E54]">Banco (€/año)</label>
                             <input
                               type="text"
                               formControlName="annual_bank_cost_eur"
-                              class="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#0B1120]"
+                              class="mt-0.5 w-full rounded-md border border-[#E2E0D8] bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#111315]"
                             />
                           </div>
                           <div>
-                            <label class="block text-[11px] text-slate-500">Mercado (€/año)</label>
+                            <label class="block text-[11px] text-[#4A4E54]">Mercado (€/año)</label>
                             <input
                               type="text"
                               formControlName="annual_market_cost_eur"
-                              class="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#0B1120]"
+                              class="mt-0.5 w-full rounded-md border border-[#E2E0D8] bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#111315]"
                             />
                           </div>
                         }
                       </div>
 
-                      <div class="mt-2 grid grid-cols-3 items-center gap-2 border-t border-slate-200/60 pt-2 text-xs">
+                      <div class="mt-2 grid grid-cols-3 items-center gap-2 border-t border-[#E2E0D8] pt-2 text-xs">
                         @if (prodCtrl.controls.payment_mode.value === 'PUF_FINANCED') {
                           <div>
-                            <label class="block text-[11px] text-slate-500">Mercado (€/año)</label>
+                            <label class="block text-[11px] text-[#4A4E54]">Mercado (€/año)</label>
                             <input
                               type="text"
                               formControlName="annual_market_cost_eur"
-                              class="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#0B1120]"
+                              class="mt-0.5 w-full rounded-md border border-[#E2E0D8] bg-white px-2 py-1 font-mono text-xs font-bold tabular-nums text-[#111315]"
                             />
                           </div>
                         }
-                        <label class="flex items-center gap-1.5 pt-2 text-[11px] font-semibold text-slate-600">
+                        <label class="flex items-center gap-1.5 pt-2 text-[11px] font-semibold text-[#4A4E54]">
                           <input
                             type="checkbox"
                             formControlName="apply_ipc"
-                            class="h-3.5 w-3.5 rounded border-slate-300 text-[#059669]"
+                            class="h-3.5 w-3.5 rounded border-[#E2E0D8] text-[#0F3D2E]"
                           />
                           <span>Indexado a IPC</span>
                         </label>
                         <div>
-                          <label class="block text-[11px] text-slate-500">Subida edad (%/a)</label>
+                          <label class="block text-[11px] text-[#4A4E54]">Subida edad (%/a)</label>
                           <input
                             type="text"
                             formControlName="annual_age_increase_pct"
-                            class="mt-0.5 w-full rounded-md border border-slate-200 bg-white px-2 py-1 font-mono text-xs tabular-nums text-[#0B1120]"
+                            class="mt-0.5 w-full rounded-md border border-[#E2E0D8] bg-white px-2 py-1 font-mono text-xs tabular-nums text-[#111315]"
                           />
                         </div>
                       </div>
@@ -676,13 +712,13 @@ interface DrawerOfferFormControls {
                 <button
                   type="button"
                   (click)="closeDrawer()"
-                  class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100"
+                  class="rounded-xl border border-[#E2E0D8] bg-white px-4 py-2.5 text-xs font-semibold text-[#4A4E54] transition hover:border-[#111315] hover:text-[#111315]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  class="rounded-xl bg-[#0B1120] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800"
+                  class="rounded-xl bg-[#0F3D2E] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#164E3B]"
                 >
                   Guardar y Recalcular Batalla
                 </button>
@@ -694,14 +730,18 @@ interface DrawerOfferFormControls {
     </main>
   `
 })
-export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy {
+export class BankBattlePageComponent implements OnInit, OnDestroy {
   private readonly api = inject(ValuriqApiService);
   private readonly router = inject(Router);
   readonly workspace = inject(ValuriqWorkspaceService);
 
-  @ViewChild('battleChartCanvas')
-  private battleChartCanvas?: ElementRef<HTMLCanvasElement>;
-  private chartInstance: Chart | null = null;
+  readonly battleChartCanvas =
+    viewChild<ElementRef<HTMLCanvasElement>>('battleChartCanvas');
+  readonly battleCurveCanvas =
+    viewChild<ElementRef<HTMLCanvasElement>>('battleCurveCanvas');
+
+  private barChartInstance: Chart<'bar'> | null = null;
+  private curveChartInstance: Chart<'line'> | null = null;
 
   readonly offers = signal<MortgageOfferInput[]>([]);
   readonly battleResult = signal<BankBattleComparisonResult | null>(
@@ -738,8 +778,13 @@ export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy
   constructor() {
     effect(() => {
       const result = this.battleResult();
-      if (result) {
-        queueMicrotask(() => this.renderChart(result));
+      const barCanvas = this.battleChartCanvas();
+      const curveCanvas = this.battleCurveCanvas();
+      if (result && barCanvas) {
+        this.renderBarChart(result, barCanvas.nativeElement);
+      }
+      if (result && curveCanvas) {
+        this.renderCurveChart(result, curveCanvas.nativeElement);
       }
     });
   }
@@ -775,15 +820,8 @@ export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy
     this.loadThreeBanksPreset();
   }
 
-  ngAfterViewInit(): void {
-    const current = this.battleResult();
-    if (current) {
-      this.renderChart(current);
-    }
-  }
-
   ngOnDestroy(): void {
-    this.destroyChart();
+    this.destroyCharts();
   }
 
   loadThreeBanksPreset(): void {
@@ -1064,12 +1102,95 @@ export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy
     });
   }
 
-  private renderChart(result: BankBattleComparisonResult): void {
-    const canvas = this.battleChartCanvas?.nativeElement;
-    if (!canvas) {
-      return;
+  private renderCurveChart(
+    result: BankBattleComparisonResult,
+    canvas: HTMLCanvasElement
+  ): void {
+    if (this.curveChartInstance) {
+      this.curveChartInstance.destroy();
+      this.curveChartInstance = null;
     }
-    this.destroyChart();
+
+    const maxYears = Math.max(
+      1,
+      ...result.entries.map((e) => e.optimal_scenario.yearly_summary?.length ?? 0)
+    );
+    const labels = Array.from({ length: maxYears }, (_, i) => `Año ${i + 1}`);
+    const palette = ['#0F3D2E', '#1E3A5F', '#B45309'];
+
+    const datasets = result.entries.map((entry, idx) => {
+      const yearly = entry.optimal_scenario.yearly_summary ?? [];
+      const color = palette[idx % palette.length];
+      return {
+        label: `#${entry.rank} ${entry.offer.bank_name}`,
+        data: labels.map((_, yIdx) => {
+          const row = yearly[yIdx];
+          return row ? toNumber(row.cumulative_total_outflow_eur) : null;
+        }),
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: idx === 0 ? 3 : 2,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        tension: 0.2,
+        spanGaps: false
+      };
+    });
+
+    const config: ChartConfiguration<'line'> = {
+      type: 'line',
+      data: {
+        labels,
+        datasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: {
+              boxWidth: 12,
+              font: { size: 11, weight: 'bold' }
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) =>
+                `${ctx.dataset.label}: ${formatEurEs(ctx.parsed.y ?? 0)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { maxTicksLimit: 8 }
+          },
+          y: {
+            grid: { color: '#EFECE4' },
+            ticks: {
+              callback: (val) => `${Math.round(Number(val) / 1000)}k €`
+            }
+          }
+        }
+      }
+    };
+
+    this.curveChartInstance = new Chart(canvas, config);
+  }
+
+  private renderBarChart(
+    result: BankBattleComparisonResult,
+    canvas: HTMLCanvasElement
+  ): void {
+    if (this.barChartInstance) {
+      this.barChartInstance.destroy();
+      this.barChartInstance = null;
+    }
 
     const labels = result.entries.map(
       (e: BankBattleEntry) => `#${e.rank} ${e.offer.bank_name}`
@@ -1094,20 +1215,20 @@ export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy
           {
             label: 'Capital + Gastos Iniciales',
             data: principalData,
-            backgroundColor: '#0B1120',
-            borderRadius: 6
+            backgroundColor: '#111315',
+            borderRadius: 4
           },
           {
             label: 'Intereses Hipotecarios (Escenario C)',
             data: interestData,
-            backgroundColor: '#059669',
-            borderRadius: 6
+            backgroundColor: '#0F3D2E',
+            borderRadius: 4
           },
           {
             label: 'Seguros (Banco + Mercado Libre)',
             data: linkedAndMarketData,
-            backgroundColor: '#F59E0B',
-            borderRadius: 6
+            backgroundColor: '#B45309',
+            borderRadius: 4
           }
         ]
       },
@@ -1136,6 +1257,7 @@ export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy
           },
           y: {
             stacked: true,
+            grid: { color: '#EFECE4' },
             ticks: {
               callback: (val) => `${Math.round(Number(val) / 1000)}k €`
             }
@@ -1144,13 +1266,17 @@ export class BankBattlePageComponent implements OnInit, AfterViewInit, OnDestroy
       }
     };
 
-    this.chartInstance = new Chart(canvas, config);
+    this.barChartInstance = new Chart(canvas, config);
   }
 
-  private destroyChart(): void {
-    if (this.chartInstance) {
-      this.chartInstance.destroy();
-      this.chartInstance = null;
+  private destroyCharts(): void {
+    if (this.barChartInstance) {
+      this.barChartInstance.destroy();
+      this.barChartInstance = null;
+    }
+    if (this.curveChartInstance) {
+      this.curveChartInstance.destroy();
+      this.curveChartInstance = null;
     }
   }
 }

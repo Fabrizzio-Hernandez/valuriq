@@ -43,17 +43,17 @@ interface BaseLoanQuickFormControls {
   imports: [ReactiveFormsModule, RouterLink, EarlyRepaymentSimulatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+    <main class="mx-auto max-w-[1520px] px-5 py-8 sm:px-8 lg:px-10">
       <!-- Cabecera Ejecutiva -->
-      <div class="mb-6 flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end">
+      <header class="mb-6 flex flex-col justify-between gap-4 border-b border-[#E2E0D8] pb-5 sm:flex-row sm:items-end">
         <div>
-          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#059669]">
-            Paso 4 · Simulador de Amortización Anticipada (Ley 5/2019 LCCI)
-          </div>
-          <h1 class="mt-2 font-display text-2xl font-extrabold tracking-tight text-[#0B1120] sm:text-3xl">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F3D2E]">
+            Paso 04 · Simulador de Amortización Anticipada (Ley 5/2019 LCCI)
+          </span>
+          <h1 class="mt-1.5 font-editorial text-3xl font-semibold tracking-tight text-[#111315] sm:text-4xl">
             ¿Reducir Plazo o Reducir Cuota?
           </h1>
-          <p class="mt-1 text-sm text-slate-600">
+          <p class="mt-1.5 max-w-3xl text-xs text-[#4A4E54] sm:text-sm">
             Calcula al céntimo cuántos intereses y años te ahorras al realizar amortizaciones parciales puntuales o periódicas.
           </p>
         </div>
@@ -61,26 +61,26 @@ interface BaseLoanQuickFormControls {
         <div class="flex flex-wrap items-center gap-2">
           <a
             routerLink="/auditor"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-bold text-[#0B1120] shadow-xs transition hover:bg-slate-50"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E0D8] bg-white px-3.5 py-2 text-xs font-semibold text-[#111315] transition hover:border-[#111315]"
           >
             <span>← Volver al Auditor de Hipoteca</span>
           </a>
         </div>
-      </div>
+      </header>
 
-      <!-- Barra Discreta de Contexto Heredado + Edición Rápida en 3 Campos (Estado Local No Destructivo) -->
-      <section class="mb-6 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:px-5">
+      <!-- Barra Discreta de Contexto Heredado + Edición Rápida -->
+      <section class="mb-6 rounded-2xl border border-[#E2E0D8] bg-white p-4 sm:px-5">
         <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-            <span class="inline-flex h-2 w-2 rounded-full bg-[#10B981]"></span>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-[#4A4E54]">
+            <span class="inline-flex h-2 w-2 rounded-full bg-[#0F3D2E]"></span>
             <span>
               {{ usingLocalQuickLoan() ? 'Simulando préstamo personalizado:' : 'Usando datos de tu hipoteca actual:' }}
             </span>
-            <strong class="font-mono font-bold tabular-nums text-[#0B1120]">
+            <strong class="font-mono font-bold tabular-nums text-[#111315]">
               {{ fmtEur(displayPrincipal()) }} · {{ displayYears() }} años · TIN {{ fmtPct(displayTin()) }}
             </strong>
             @if (auditResult(); as res) {
-              <span class="rounded-md bg-[#F6F7F9] px-2 py-0.5 text-[11px] font-medium text-slate-500">
+              <span class="rounded-md border border-[#E2E0D8] bg-[#F7F6F2] px-2 py-0.5 text-[11px] font-medium text-[#4A4E54]">
                 {{ res.offer.bank_name }}
               </span>
             }
@@ -91,7 +91,7 @@ interface BaseLoanQuickFormControls {
               <button
                 type="button"
                 (click)="restoreWorkspaceLoan()"
-                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+                class="inline-flex items-center gap-1 rounded-lg border border-[#E2E0D8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#4A4E54] transition hover:border-[#111315] hover:text-[#111315]"
               >
                 <span>Restaurar hipoteca del Auditor</span>
               </button>
@@ -99,7 +99,7 @@ interface BaseLoanQuickFormControls {
             <button
               type="button"
               (click)="toggleQuickEdit()"
-              class="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-200/90 bg-[#F6F7F9] px-3 py-1.5 text-xs font-bold text-[#059669] transition hover:border-emerald-300 hover:bg-emerald-50/50 sm:self-auto"
+              class="inline-flex items-center gap-1.5 self-start rounded-lg border border-[#BBDDD0] bg-[#F0F7F4] px-3 py-1.5 text-xs font-bold text-[#0F3D2E] transition hover:bg-[#0F3D2E] hover:text-white sm:self-auto"
             >
               <span>{{ showQuickEdit() ? 'Ocultar edición rápida ▲' : 'Editar préstamo base ▼' }}</span>
             </button>
@@ -110,26 +110,26 @@ interface BaseLoanQuickFormControls {
           <form
             [formGroup]="baseLoanForm"
             (ngSubmit)="applyBaseLoanEdit()"
-            class="mt-4 grid grid-cols-1 gap-3.5 border-t border-slate-200/80 pt-4 sm:grid-cols-4"
+            class="mt-4 grid grid-cols-1 gap-3.5 border-t border-[#E2E0D8] pt-4 sm:grid-cols-4"
           >
             <div>
-              <label class="block text-xs font-semibold text-slate-600">
+              <label class="block text-xs font-semibold text-[#4A4E54]">
                 Capital Pendiente (€)
               </label>
               <div class="relative mt-1">
                 <input
                   type="text"
                   formControlName="principal_eur"
-                  class="w-full rounded-lg border border-slate-200 bg-[#F6F7F9] py-2 pl-3 pr-8 font-mono text-sm font-semibold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                  class="w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] py-2 pl-3 pr-8 font-mono text-sm font-semibold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                 />
-                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-slate-400">
+                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-[#7A7E85]">
                   €
                 </span>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-600">
+              <label class="block text-xs font-semibold text-[#4A4E54]">
                 Años Pendientes
               </label>
               <div class="relative mt-1">
@@ -138,25 +138,25 @@ interface BaseLoanQuickFormControls {
                   formControlName="term_years"
                   min="1"
                   max="40"
-                  class="w-full rounded-lg border border-slate-200 bg-[#F6F7F9] py-2 pl-3 pr-12 font-mono text-sm font-semibold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                  class="w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] py-2 pl-3 pr-12 font-mono text-sm font-semibold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                 />
-                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-slate-400">
+                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-[#7A7E85]">
                   años
                 </span>
               </div>
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-600">
+              <label class="block text-xs font-semibold text-[#4A4E54]">
                 TIN Efectivo Actual (%)
               </label>
               <div class="relative mt-1">
                 <input
                   type="text"
                   formControlName="tin_pct"
-                  class="w-full rounded-lg border border-slate-200 bg-[#F6F7F9] py-2 pl-3 pr-8 font-mono text-sm font-semibold tabular-nums text-[#0B1120] focus:border-[#0B1120] focus:bg-white focus:outline-none"
+                  class="w-full rounded-lg border border-[#E2E0D8] bg-[#F7F6F2] py-2 pl-3 pr-8 font-mono text-sm font-semibold tabular-nums text-[#111315] focus:border-[#0F3D2E] focus:bg-white focus:outline-none"
                 />
-                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-slate-400">
+                <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-[#7A7E85]">
                   %
                 </span>
               </div>
@@ -166,7 +166,7 @@ interface BaseLoanQuickFormControls {
               <button
                 type="submit"
                 [disabled]="loadingBase()"
-                class="w-full rounded-xl bg-[#0B1120] px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                class="w-full rounded-xl bg-[#0F3D2E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#164E3B] disabled:opacity-50"
               >
                 @if (loadingBase()) {
                   Actualizando...
@@ -180,7 +180,7 @@ interface BaseLoanQuickFormControls {
       </section>
 
       @if (errorMsg()) {
-        <div class="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-[#E11D48]">
+        <div class="mb-6 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-4 text-xs font-semibold text-[#B91C1C]">
           {{ errorMsg() }}
         </div>
       }
@@ -193,7 +193,7 @@ interface BaseLoanQuickFormControls {
           (resultChange)="onResultChange($event)"
         />
       } @else {
-        <div class="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500">
+        <div class="rounded-2xl border border-[#E2E0D8] bg-white p-8 text-center text-sm text-[#7A7E85]">
           Cargando contexto hipotecario...
         </div>
       }
@@ -264,10 +264,6 @@ export class EarlyRepaymentPageComponent implements OnInit {
     this.showQuickEdit.set(!this.showQuickEdit());
   }
 
-  /**
-   * Simula un préstamo base personalizado únicamente en el estado local de `/amortizacion`,
-   * conservando intacta `workspace.activeOffer()` (sus vinculaciones y modalidad en `/auditor`).
-   */
   applyBaseLoanEdit(): void {
     const raw = this.baseLoanForm.getRawValue();
     const localOffer = structuredClone(this.workspace.activeOffer());
